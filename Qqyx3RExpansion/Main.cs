@@ -127,6 +127,8 @@ public static class Main {
                 ConfigureSafely("武士（新基础职业）", OaSamurai.Configure);
                 // 拔刀师是进阶职业，前提要用到拔刀术与快速拔刀术
                 ConfigureSafely("拔刀师（进阶职业）", IaijutsuMaster.Configure);
+                // 魂之弓是进阶职业：先建「投掷灵刃」专长，再建职业本体
+                ConfigureSafely("魂之弓（进阶职业）", Soulbow.Configure);
 
                 // 延迟配置队列里既有缺陷系统（改共享的 1 级进度表），
                 // 也有拔刀师注册「快速拔刀术」专长（改共享的普通专长表）。
