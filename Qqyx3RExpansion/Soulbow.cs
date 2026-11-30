@@ -15,8 +15,10 @@ using Kingmaker.Blueprints.Root;
 using Kingmaker.EntitySystem.Stats;
 using Kingmaker.Enums;
 using Kingmaker.RuleSystem;
+using Kingmaker.UI.GenericSlot;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.ActivatableAbilities;
+using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.FactLogic;
 
 namespace Qqyx3RExpansion;
@@ -80,6 +82,10 @@ internal static class Soulbow {
     private const string MindArrowPlus1Guid = "fd872f767a244d62a7005ac62e32c725";
     /// <summary>7 级「灵箭 +2」（同上）</summary>
     private const string MindArrowPlus2Guid = "11c580b4540d4535999deb31d8f726d6";
+    /// <summary>3 级 +1 增强 buff</summary>
+    private const string MindArrowPlus1BuffGuid = "4b5f57b444a14d4c8d3fce71248adf9f";
+    /// <summary>7 级 +2 增强 buff</summary>
+    private const string MindArrowPlus2BuffGuid = "cf0085a26ebf4a14bc0d013e0597b167";
 
     private const string CloseCombatShotGuid = "d197eddcef0e4725841c6cf6a5b86fa1";
     private const string PhaseArrowGuid = "6c359a16e0114215abcce857f04de932";
@@ -191,10 +197,15 @@ internal static class Soulbow {
             "灵箭增强（+2）", "灵箭增强的等价加值总额提高到 +2。");
         var rank3 = ConfigureGroupSizeIncrease("SoulbowMindArrowRank3", EnhancementRank3Guid,
             "灵箭增强（+3）", "灵箭增强的等价加值总额提高到 +3。");
-        var plus1 = ConfigureMarker("SoulbowMindArrowPlus1", MindArrowPlus1Guid,
-            "灵箭 +1", "从 3 级起，灵箭在攻击和伤害检定上获得 +1 增强加值。");
-        var plus2 = ConfigureMarker("SoulbowMindArrowPlus2", MindArrowPlus2Guid,
-            "灵箭 +2", "从 7 级起，灵箭的增强加值提高到 +2（替换 +1，不叠加）。");
+        var plus1Buff = ConfigureEnhancementBuff("SoulbowMindArrowPlus1Buff", MindArrowPlus1BuffGuid,
+            "灵箭 +1", "灵箭获得 +1 增强加值。", Enhancement1Guid);
+        var plus2Buff = ConfigureEnhancementBuff("SoulbowMindArrowPlus2Buff", MindArrowPlus2BuffGuid,
+            "灵箭 +2", "灵箭的增强加值提高到 +2。", Enhancement2Guid);
+
+        var plus1 = ConfigurePlusFeature("SoulbowMindArrowPlus1", MindArrowPlus1Guid,
+            "灵箭 +1", "从 3 级起，灵箭在攻击和伤害检定上获得 +1 增强加值。", plus1Buff, null);
+        var plus2 = ConfigurePlusFeature("SoulbowMindArrowPlus2", MindArrowPlus2Guid,
+            "灵箭 +2", "从 7 级起，灵箭的增强加值提高到 +2（替换 +1，不叠加）。", plus2Buff, plus1Buff);
         var closeCombat = ConfigureCloseCombatShot();
         var phaseArrow = ConfigurePhaseArrow();
 
@@ -233,12 +244,6 @@ internal static class Soulbow {
             .OnConfigure(bp => {
                 bp.Components = new List<BlueprintComponent> {
                     new MindArrowDamage { name = "$Soulbow$MindArrowDamage" },
-                    new MindArrowEnchantSync {
-                        name = "$Soulbow$MindArrowEnchant",
-                        m_Class = BlueprintTool.GetRef<BlueprintCharacterClassReference>(ClassGuid),
-                        m_Enhancement1 = BlueprintTool.GetRef<BlueprintItemEnchantmentReference>(Enhancement1Guid),
-                        m_Enhancement2 = BlueprintTool.GetRef<BlueprintItemEnchantmentReference>(Enhancement2Guid),
-                    },
                 }.ToArray();
             })
             .Configure();
@@ -290,19 +295,16 @@ internal static class Soulbow {
     }
 
     private static void ConfigureEnchantChoice(EnchantDef def) {
+        // 用游戏官方的 BuffEnchantAnyWeapon：buff 激活时把附魔加进主手武器，
+        // 换武器 / 换装备集时它自己会重新挂一次，关闭 buff 时自动移除。
         var buff = BuffConfigurator.New($"SoulbowEnchant{def.Key}Buff", def.BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString($"Soulbow.Enchant{def.Key}.Name", def.Name))
             .SetDescription(LocalizationTool.CreateString($"Soulbow.Enchant{def.Key}.Description",
                 "灵箭获得「" + def.Name + "」附魔。"))
-            .SetIcon(null)
-            .OnConfigure(bp => {
-                bp.Components = new List<BlueprintComponent> {
-                    new MindArrowEnchantChoice {
-                        name = "$Soulbow$EnchantChoice",
-                        m_Enchant = BlueprintTool.GetRef<BlueprintItemEnchantmentReference>(def.EnchantGuid),
-                    },
-                }.ToArray();
-            })
+            .SetIcon(Icon())
+            .AddBuffEnchantAnyWeapon(
+                BlueprintTool.GetRef<BlueprintItemEnchantmentReference>(def.EnchantGuid),
+                EquipSlotBase.SlotType.PrimaryHand)
             .Configure();
 
         ActivatableAbilityConfigurator.New($"SoulbowEnchant{def.Key}", def.AbilityGuid)
@@ -338,14 +340,43 @@ internal static class Soulbow {
             .Configure();
     }
 
-    private static BlueprintFeature ConfigureMarker(string blueprintName, string guid,
-            string displayName, string description) {
-        return FeatureConfigurator.New(blueprintName, guid)
+    /// <summary>基础增强的 buff：给主手武器挂 +1 或 +2（官方 BuffEnchantAnyWeapon）。</summary>
+    private static BlueprintBuff ConfigureEnhancementBuff(
+            string blueprintName, string guid, string displayName, string description, string enchantGuid) {
+        return BuffConfigurator.New(blueprintName, guid)
+            .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Name", displayName))
+            .SetDescription(LocalizationTool.CreateString(blueprintName + ".Description", description))
+            .SetIcon(Icon())
+            .AddBuffEnchantAnyWeapon(
+                BlueprintTool.GetRef<BlueprintItemEnchantmentReference>(enchantGuid),
+                EquipSlotBase.SlotType.PrimaryHand)
+            .Configure();
+    }
+
+    /// <summary>
+    /// 基础增强的 feature。7 级的 +2 用官方 <c>SuppressBuffs</c> 把 3 级的 +1 压掉，
+    /// 保证最终是 +2 而不是 +1+2。
+    /// </summary>
+    private static BlueprintFeature ConfigurePlusFeature(
+            string blueprintName, string guid, string displayName, string description,
+            BlueprintBuff buff, BlueprintBuff suppressBuff) {
+        var builder = FeatureConfigurator.New(blueprintName, guid)
             .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Name", displayName))
             .SetDescription(LocalizationTool.CreateString(blueprintName + ".Description", description))
             .SetIcon(Icon())
             .SetIsClassFeature()
-            .Configure();
+            .AddFacts(new List<Blueprint<BlueprintUnitFactReference>> {
+                buff.ToReference<BlueprintUnitFactReference>(),
+            });
+
+        if (suppressBuff != null) {
+            builder = builder.AddComponent(new SuppressBuffs {
+                name = "$Soulbow$SuppressBonus",
+                m_Buffs = new[] { suppressBuff.ToReference<BlueprintBuffReference>() },
+            });
+        }
+
+        return builder.Configure();
     }
 
     // ---------- 近战射击 ----------
