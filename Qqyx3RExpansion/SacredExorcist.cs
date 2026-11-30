@@ -54,7 +54,8 @@ internal static class SacredExorcist {
     internal const string ChannelResourceGuid = "5759983697614fe88ca95d01ffc4db92";
     private const string ChannelHealGuid = "bd7d943ab64d4c6e9142cbc9ea5d340c";
     private const string ChannelHarmGuid = "f0c34f544e234f18b0116df8ae12bf93";
-    private const string ChannelFeatureGuid = "70b88c5a2cc34225aff9d4f977d1c55b";
+    /// <summary>神圣驱魔师自己的「引导能量」能力（与牧师的是两套独立资源）</summary>
+    internal const string ChannelFeatureGuid = "70b88c5a2cc34225aff9d4f977d1c55b";
 
     private const string ResistPossessionGuid = "8db16135ee3b4a7bbb67b9d78d2827bc";
 
