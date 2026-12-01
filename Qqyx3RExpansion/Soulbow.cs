@@ -62,8 +62,10 @@ namespace Qqyx3RExpansion;
 /// </para>
 ///
 /// <para>
-/// <b>图标</b>：附魔图标直接读 TTT-Base 的 <c>Assets/Abilities/Icon_WarriorSpirit_*.png</c>
-/// （就是勇士之魂那套为每个附魔单独画的图标）；灵箭用原版「念力射手·箭袋」的图标。
+/// <b>图标</b>：16 个附魔的图标取自 TTT「勇士之魂」那套为每项单独绘制的图标，
+/// 但**已经复制进本 mod 的 <c>Assets/Icons/MindArrow_*.png</c>**，
+/// 随 Mod 目录一起部署和打包，运行时不依赖 TTT-Base。
+/// 灵箭用原版「念力射手·箭袋」的图标。
 /// </para>
 /// </summary>
 internal static class Soulbow {
@@ -190,16 +192,17 @@ internal static class Soulbow {
     // ---------- 图标 ----------
 
     /// <summary>
-    /// 读 TTT-Base 里勇士之魂那套图标。
-    /// TTT 的 <c>AssetLoader.LoadInternal</c> 就是从 <c>&lt;Mods&gt;/TabletopTweaks-Base/Assets/&lt;folder&gt;/&lt;file&gt;</c>
-    /// 读 PNG 再包成 Sprite，这里做同样的事（不依赖 TTT 的 internal ModContext）。
+    /// 读本 mod 自带的图标（<c>&lt;Mod目录&gt;/Assets/Icons/*.png</c>）。
+    ///
+    /// 这些 PNG 是照 TTT「勇士之魂」那套附魔图标描摹/取用的，但**已经复制进本 mod**
+    /// 并随 Mod 目录一起部署，运行时不依赖 TTT-Base 的路径。
     /// </summary>
-    private static Sprite TttIcon(string fileName) {
+    private static Sprite ModIcon(string fileName) {
+        if (string.IsNullOrEmpty(fileName)) return null;
         try {
-            var path = Path.GetFullPath(Path.Combine(
-                Main.ModPath, "..", "TabletopTweaks-Base", "Assets", "Abilities", fileName));
+            var path = Path.Combine(Main.ModPath, "Assets", "Icons", fileName);
             if (!File.Exists(path)) {
-                Main.Log?.Log($"[魂之弓] 找不到 TTT 图标：{fileName}");
+                Main.Log?.Log($"[魂之弓] 找不到图标：{fileName}");
                 return null;
             }
             var bytes = File.ReadAllBytes(path);
@@ -212,9 +215,9 @@ internal static class Soulbow {
         }
     }
 
-    private static Sprite WarriorSpiritIcon(string suffix) {
+    private static Sprite MindArrowIcon(string suffix) {
         if (string.IsNullOrEmpty(suffix)) return null;
-        return TttIcon($"Icon_WarriorSpirit_{suffix}.png");
+        return ModIcon($"MindArrow_{suffix}.png");
     }
 
     /// <summary>灵箭图标：原版念力射手的箭袋。</summary>
@@ -267,7 +270,7 @@ internal static class Soulbow {
             .SetDisplayName(LocalizationTool.CreateString("ThrowMindBlade.Name", "投掷灵刃"))
             .SetDescription(LocalizationTool.CreateString("ThrowMindBlade.Description",
                 "无实际效果，仅作为魂之弓的进阶前置。"))
-            .SetIcon(WarriorSpiritIcon("Activation") ?? GenericIcon())
+            .SetIcon(MindArrowIcon("Activation") ?? GenericIcon())
             .AddFeatureTagsComponent(FeatureTag.ClassSpecific)
             .SetGroups(FeatureGroup.Feat)
             .Configure();
@@ -333,10 +336,10 @@ internal static class Soulbow {
     /// </summary>
     private static BlueprintFeature ConfigureEnhancement() {
         var variants = new List<BlueprintAbilityReference>();
-        var baseIcon = WarriorSpiritIcon("Activation") ?? GenericIcon();
+        var baseIcon = MindArrowIcon("Activation") ?? GenericIcon();
 
         foreach (var def in Enchants) {
-            var icon = WarriorSpiritIcon(def.IconName) ?? baseIcon ?? GenericIcon();
+            var icon = MindArrowIcon(def.IconName) ?? baseIcon ?? GenericIcon();
 
             // 每个附魔的 buff：真的把附魔加到主手武器上
             BuffConfigurator.New($"SoulbowEnchant{def.Key}Buff", def.BuffGuid)
@@ -423,7 +426,7 @@ internal static class Soulbow {
         return BuffConfigurator.New(blueprintName, guid)
             .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Name", displayName))
             .SetDescription(LocalizationTool.CreateString(blueprintName + ".Description", description))
-            .SetIcon(WarriorSpiritIcon(iconSuffix) ?? GenericIcon())
+            .SetIcon(MindArrowIcon(iconSuffix) ?? GenericIcon())
             .AddBuffEnchantAnyWeapon(
                 BlueprintTool.GetRef<BlueprintItemEnchantmentReference>(enchantGuid),
                 EquipSlotBase.SlotType.PrimaryHand)
@@ -440,7 +443,7 @@ internal static class Soulbow {
         var builder = FeatureConfigurator.New(blueprintName, guid)
             .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Name", displayName))
             .SetDescription(LocalizationTool.CreateString(blueprintName + ".Description", description))
-            .SetIcon(WarriorSpiritIcon(iconSuffix) ?? GenericIcon())
+            .SetIcon(MindArrowIcon(iconSuffix) ?? GenericIcon())
             .SetIsClassFeature()
             .AddFacts(new List<Blueprint<BlueprintUnitFactReference>> {
                 buff.ToReference<BlueprintUnitFactReference>(),
@@ -485,7 +488,7 @@ internal static class Soulbow {
             .SetDisplayName(LocalizationTool.CreateString("Soulbow.PhaseArrow.Name", "相位箭"))
             .SetDescription(LocalizationTool.CreateString("Soulbow.PhaseArrow.Description",
                 "从 8 级起，你进行全力攻击时的第一箭无视敌人的护甲加值，如同接触攻击。"))
-            .SetIcon(WarriorSpiritIcon("GhostTouch") ?? GenericIcon())
+            .SetIcon(MindArrowIcon("GhostTouch") ?? GenericIcon())
             .SetIsClassFeature()
             .AddComponent(new SoulbowPhaseArrow {
                 name = "$Soulbow$PhaseArrow",
@@ -545,7 +548,7 @@ internal static class Soulbow {
         return FeatureConfigurator.New(blueprintName, guid)
             .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Name", displayName))
             .SetDescription(LocalizationTool.CreateString(blueprintName + ".Description", description))
-            .SetIcon(WarriorSpiritIcon("Activation") ?? GenericIcon())
+            .SetIcon(MindArrowIcon("Activation") ?? GenericIcon())
             .SetIsClassFeature()
             .Configure();
     }
