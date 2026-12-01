@@ -167,6 +167,11 @@ public static class Main {
             return;
         }
 
+        // 缺陷的补偿专长池是 BasicFeatSelection 的快照。这里在延迟配置全部应用完
+        // （以及其他 mod 可能也加过专长）之后再同步一次，这样本 mod 和其他 mod
+        // 的专长都能出现在缺陷补偿池里。
+        Drawbacks.SyncBonusFeats();
+
         // 诊断：确认缺陷的两个选择表真的写进了 1 级共享进度表。
         try {
             var prog = BlueprintTool.Get<BlueprintProgression>("5b72dd2ca2cb73b49903806ee8986325");

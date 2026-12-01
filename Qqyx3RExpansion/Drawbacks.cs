@@ -214,6 +214,39 @@ internal static class Drawbacks {
         Main.Log?.Log("[缺陷] 已注册 18 个缺陷与两个选择槽，并挂到 1 级进度（延迟配置）");
     }
 
+    /// <summary>
+    /// 把 <c>BasicFeatSelection</c> 的**当前**内容整体同步到缺陷补偿专长池。
+    ///
+    /// 由 <c>Main.ApplyDelayedBlueprints()</c> 在
+    /// <c>ConfigureDelayedBlueprints()</c> 之后、以及 <c>StartGameLoader.LoadPackTOC</c>
+    /// 时各调一次，所以能把「其他 mod 后加的专长」也收进来。
+    /// 每次都全新读取，幂等。
+    /// </summary>
+    internal static void SyncBonusFeats() {
+        try {
+            var basic = BlueprintTool.Get<BlueprintFeatureSelection>(BasicFeatSelectionGuid);
+            var bonus = BlueprintTool.Get<BlueprintFeatureSelection>(BonusFeatSelectionGuid);
+            if (basic == null || bonus == null) {
+                // 缺陷系统没启用 / 还没建蓝图，正常跳过
+                return;
+            }
+
+            var feats = basic.AllFeatures
+                .Where(f => f != null)
+                .Select(f => (Blueprint<BlueprintFeatureReference>)f.ToReference<BlueprintFeatureReference>())
+                .ToArray();
+
+            FeatureSelectionConfigurator
+                .For(BlueprintTool.GetRef<BlueprintFeatureSelectionReference>(BonusFeatSelectionGuid))
+                .SetAllFeatures(feats)
+                .Configure();
+
+            Main.Log?.Log("[缺陷] 补偿专长池已自适应同步：" + feats.Length + " 项");
+        } catch (System.Exception e) {
+            Main.Log?.Log("[缺陷] 同步补偿专长池失败（不影响其他功能）：" + e.Message);
+        }
+    }
+
     // ==================== 缺陷定义 ====================
 
     /// <summary>
