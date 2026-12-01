@@ -249,8 +249,8 @@ internal static class Soulbow {
             .Configure();
 
         ActivatableAbilityConfigurator.New("SoulbowMindArrow", MindArrowAbilityGuid)
-            .SetDisplayName(LocalizationTool.CreateString("Soulbow.MindArrow.Name", "灵箭"))
-            .SetDescription(LocalizationTool.CreateString("Soulbow.MindArrow.Description",
+            .SetDisplayName(LocalizationTool.CreateString("Soulbow.MindArrow.AbilityName", "灵箭"))
+            .SetDescription(LocalizationTool.CreateString("Soulbow.MindArrow.AbilityDescription",
                 "以一个自由动作凝聚灵箭。激活后用弓攻击会附带灵箭的效果。"))
             .SetIcon(Icon())
             .SetBuff(buff)
