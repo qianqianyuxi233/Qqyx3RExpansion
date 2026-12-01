@@ -9,8 +9,12 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Buffs.Components;
+using TabletopTweaks.Core.NewComponents;
 using UnityEngine;
 
 namespace Qqyx3RExpansion;
@@ -83,5 +87,60 @@ public class SoulbowPhaseArrow : UnitFactComponentDelegate, IInitiatorRulebookHa
     }
 
     public void OnEventDidTrigger(RuleAttackRoll evt) {
+    }
+}
+
+/// <summary>
+/// 灵箭增强某个选项的「等价加值」，挂在对应 buff 上，用于统计当前已占用的额度。
+/// </summary>
+[AllowedOn(typeof(BlueprintBuff), false)]
+[TypeId("8d2e3f4a5b6c47d8a9e0f1b2c3d4e5f6")]
+public class SoulbowEnchantCost : BlueprintComponent {
+
+    public int Cost;
+}
+
+/// <summary>
+/// 灵箭增强的额度限制：等价加值总额不得超过 1 +（6 级 +1）+（10 级 +1）。
+///
+/// 走 <see cref="IAbilityRestriction"/>，所以额度用满后子菜单里的选项会灰掉；
+/// 但**已经激活的**选项一律放行 —— 否则玩家没法把它关掉。
+/// </summary>
+[AllowedOn(typeof(BlueprintAbility), false)]
+[TypeId("9e3f4a5b6c7d48e9a0f1b2c3d4e5f6a7")]
+public class SoulbowEnhancementRestriction : BlueprintComponent, IAbilityRestriction {
+
+    [SerializeField]
+    public BlueprintCharacterClassReference m_Class;
+
+    /// <summary>本选项的等价加值。</summary>
+    public int Cost;
+
+    public bool IsAbilityRestrictionPassed(AbilityData ability) {
+        var caster = ability == null ? null : ability.Caster;
+        if (caster == null) return false;
+
+        var charClass = m_Class == null ? null : m_Class.Get();
+        if (charClass == null) return false;
+
+        int level = caster.Progression.GetClassLevel(charClass);
+        int budget = 1;
+        if (level >= 6) budget++;
+        if (level >= 10) budget++;
+
+        // 已经激活 → 允许关闭
+        var pseudo = ability.Blueprint == null ? null : ability.Blueprint.GetComponent<PseudoActivatable>();
+        var buff = pseudo == null ? null : pseudo.Buff.Get();
+        if (buff != null && caster.HasFact(buff)) return true;
+
+        int used = 0;
+        foreach (var cost in caster.Buffs.SelectFactComponents<SoulbowEnchantCost>()) {
+            used += cost.Cost;
+        }
+        return used + Cost <= budget;
+    }
+
+    public string GetAbilityRestrictionUIText() {
+        return "灵箭增强的等价加值总额已达上限";
     }
 }
