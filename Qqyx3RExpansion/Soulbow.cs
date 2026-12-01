@@ -573,19 +573,24 @@ internal static class Soulbow {
             .SetWillSave(BlueprintTool.GetRef<BlueprintStatProgressionReference>(SaveHighGuid))
             .SetProgression(progression)
             .SetClassSkills(new StatType[] {
+                // 原文本职技能 → 游戏里真实存在的技能，一项一项对应：
+                //   攀爬 / 跳跃        → 运动
+                //   翻滚 / 平衡        → 机动
+                //   躲藏 / 潜行        → 潜行
+                //   聆听 / 侦查        → 察觉
+                //   知识（灵能）        → 知识（神秘）
+                // 原文的「自我催眠 / 集中 / 手艺 / 专业」游戏里没有对应技能，直接略去。
                 StatType.SkillAthletics,
                 StatType.SkillMobility,
                 StatType.SkillStealth,
                 StatType.SkillPerception,
                 StatType.SkillKnowledgeArcana,
-                StatType.SkillLoreNature,
-                StatType.SkillPersuasion,
             })
             .SetRecommendedAttributes(StatType.Dexterity, StatType.Wisdom, StatType.Strength)
             .SetNotRecommendedAttributes(StatType.Charisma)
             .SetDifficulty(1)
             .SetStartingGold(0)
-            // ---- 进阶前提：近程射击 + 投掷灵刃 ----
+            // ---- 进阶前提：近程射击 + 投掷灵刃 + BAB +5 ----
             .AddComponent(new PrerequisiteFeature {
                 name = "$Soulbow$PointBlankShot",
                 m_Feature = pointBlankShot.ToReference<BlueprintFeatureReference>(),
@@ -593,6 +598,11 @@ internal static class Soulbow {
             .AddComponent(new PrerequisiteFeature {
                 name = "$Soulbow$ThrowMindBlade",
                 m_Feature = throwMindBlade.ToReference<BlueprintFeatureReference>(),
+            })
+            .AddComponent(new PrerequisiteStatValue {
+                name = "$Soulbow$Bab",
+                Stat = StatType.BaseAttackBonus,
+                Value = 5,
             })
             .OnConfigure(bp => {
                 bp.IsDivineCaster = false;
