@@ -103,10 +103,6 @@ public static class Main {
                 ConfigureSafely("移位脚镯", AnkletOfTranslocation.Configure);
                 ConfigureSafely("猛禽面具", RaptorsMask.Configure);
                 ConfigureSafely("预知戒指", RingOfAnticipation.Configure);
-                // 缺陷系统会改全局共享的 1 级专长进度表，默认关闭，可在设置页开启。
-                if (ModSettings.EnableDrawbacks) {
-                    ConfigureSafely("缺陷（可选房规）", Drawbacks.Configure);
-                }
                 ConfigureSafely("新专长（影之刃 / 森林射手 / 突击尖兵）", QqyxFeats.Configure);
                 ConfigureSafely("塞壬的恩典", SirinesGrace.Configure);
                 ConfigureSafely("龙之力量", DraconicMight.Configure);
@@ -129,6 +125,14 @@ public static class Main {
                 ConfigureSafely("拔刀师（进阶职业）", IaijutsuMaster.Configure);
                 // 魂之弓是进阶职业：先建「投掷灵刃」专长，再建职业本体
                 ConfigureSafely("魂之弓（进阶职业）", Soulbow.Configure);
+
+                // ⚠ 缺陷必须放在**所有专长注册之后**：它会把
+                //   BasicFeatSelection.AllFeatures 快照复制成「缺陷补偿专长」池，
+                //   排前面的话本 mod 后注册的专长（影之刃、拔刀术专长、投掷灵刃…）
+                //   都不在补偿池里。它改的是全局共享的 1 级专长进度表，默认关闭。
+                if (ModSettings.EnableDrawbacks) {
+                    ConfigureSafely("缺陷（可选房规）", Drawbacks.Configure);
+                }
 
                 // 延迟配置队列里既有缺陷系统（改共享的 1 级进度表），
                 // 也有拔刀师注册「快速拔刀术」专长（改共享的普通专长表）。

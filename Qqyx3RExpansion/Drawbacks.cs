@@ -56,9 +56,11 @@ namespace Qqyx3RExpansion;
 /// </para>
 ///
 /// <para>
-/// ⚠ 注意：<c>AllFeatures</c> 是**配置时的快照**。本 mod 加载之后其他 mod 再往
-/// <c>BasicFeatSelection</c> 里加的专长不会出现在奖励池里。要跟随的话得改成
-/// 延迟配置（<c>ConfigureDelayedBlueprints</c>），目前没做。
+/// ⚠ 注意：<c>AllFeatures</c> 是**配置时的快照**。所以本类的 <c>Configure()</c>
+/// 在 <c>Main.BlueprintsCaches_Patch.Init_Postfix</c> 里必须排在**所有专长注册之后**
+/// （包括本 mod 的影之刃、拔刀术专长、投掷灵刃…），否则它们不会出现在补偿池里。
+/// 本 mod 加载之后其他 mod 再往 <c>BasicFeatSelection</c> 里加的专长也不会出现——
+/// 那属于跨 mod 加载顺序问题，要彻底跟随得改成延迟两次快照。
 /// </para>
 /// </summary>
 internal static class Drawbacks {
