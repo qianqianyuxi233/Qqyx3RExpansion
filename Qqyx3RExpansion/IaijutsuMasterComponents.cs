@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Facts;
@@ -54,7 +54,8 @@ public class IaijutsuMasterCannyDefense : UnitFactComponentDelegate,
         int intelligence = unit.Stats.Intelligence.Bonus;
         if (intelligence == 0) return;
 
-        evt.AddModifier(intelligence, ModifierDescriptor.UntypedStackable);
+        // 必须带 base.Fact 当来源（见 SirinesGraceComponents 的说明）
+        evt.AddModifier(intelligence, base.Fact, ModifierDescriptor.UntypedStackable);
     }
 
     public void OnEventDidTrigger(RuleCalculateAC evt) { }

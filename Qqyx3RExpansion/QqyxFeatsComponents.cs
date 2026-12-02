@@ -113,7 +113,8 @@ public class RecklessChargeBonus : UnitFactComponentDelegate,
         if (!IsRecklessCharging(evt.Target)) return;
         int penalty = PowerAttackPenalty(evt.Target);
         // 描述符照抄原版冲锋的 AC 惩罚（ChargeBuffEffect 用的就是 ModifierDescriptor.Penalty）
-        evt.AddModifier(-penalty, ModifierDescriptor.Penalty);
+        // ⚠ 必须带 base.Fact 当来源（见 SirinesGraceComponents 的说明）
+        evt.AddModifier(-penalty, base.Fact, ModifierDescriptor.Penalty);
         Main.Log?.Log("[突击尖兵] AC 承受 −" + penalty);
     }
 

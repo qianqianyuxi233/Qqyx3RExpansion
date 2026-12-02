@@ -35,7 +35,13 @@ public class SirinesGraceCharismaToAC : UnitFactComponentDelegate,
         if (unit == null || unit.Stats == null) return;
         int charismaBonus = unit.Stats.Charisma.Bonus;
         if (charismaBonus == 0) return;
-        evt.AddModifier(charismaBonus, Descriptor);
+
+        // ⚠ 必须带 base.Fact 当来源：RuleCalculateAC.AddModifier 的
+        //    (int, EntityFact, ModifierDescriptor) 重载才是 AC 规则用的那个。
+        //    只传 (int, descriptor) 会走 ModifiableValue 的无来源版本，
+        //    那个 modifier 在 AC 重算时不被正确追踪，表现为「塞壬恩典的偏斜根本不生效，
+        //    只剩装备偏斜护符的那一点」——看起来就像被更低的偏斜加值覆盖了。
+        evt.AddModifier(charismaBonus, base.Fact, Descriptor);
     }
 
     public void OnEventDidTrigger(RuleCalculateAC evt) { }
