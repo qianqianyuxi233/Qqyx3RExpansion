@@ -64,7 +64,7 @@ public class ContextActionSpawnIceAssassin : ContextAction {
         // 注册为施法者的「克隆宠物」：宠物槽负责跨地图跟随与长休保留
         var caster = base.Context.MaybeCaster;
         if (caster != null) {
-            caster.Descriptor.Ensure<UnitPartPetMaster>().AddPet(spawned, PetType.Clone);
+            caster.Ensure<UnitPartPetMaster>().AddPet(spawned, PetType.Clone);
         } else {
             // 拿不到施法者时退回普通场景单位
             spawned.SwitchFactions(Game.Instance.BlueprintRoot.PlayerFaction, true);
