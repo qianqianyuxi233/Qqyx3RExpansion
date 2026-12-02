@@ -102,6 +102,7 @@ public static class Main {
                 ConfigureSafely("新物品（大贤者法衣 / 流浪者草鞋 / 流浪者长袍）", NewItems.Configure);
                 ConfigureSafely("传说地点（安妮维亚商店）", LegendaryPlacesShop.Configure);
                 ConfigureSafely("蛙神寺（传说地点商品）", FrogGodFane.Configure);
+                ConfigureSafely("超魔风暴（传说地点商品）", MetamagicStorm.Configure);
                 ConfigureSafely("秘火戒指", MysticFireRing.Configure);
                 ConfigureSafely("移位脚镯", AnkletOfTranslocation.Configure);
                 ConfigureSafely("猛禽面具", RaptorsMask.Configure);
