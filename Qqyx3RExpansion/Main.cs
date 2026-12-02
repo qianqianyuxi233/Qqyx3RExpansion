@@ -99,6 +99,7 @@ public static class Main {
                 ConfigureSafely("神圣超魔", SacredMetamagic.Configure);
                 ConfigureSafely("神圣驱魔师", SacredExorcist.Configure);
                 ConfigureSafely("小物品（遗骨圣徽 / 夜枝）", QqyxItems.Configure);
+                ConfigureSafely("新物品（大贤者法衣 / 流浪者草鞋 / 流浪者长袍）", NewItems.Configure);
                 ConfigureSafely("秘火戒指", MysticFireRing.Configure);
                 ConfigureSafely("移位脚镯", AnkletOfTranslocation.Configure);
                 ConfigureSafely("猛禽面具", RaptorsMask.Configure);
