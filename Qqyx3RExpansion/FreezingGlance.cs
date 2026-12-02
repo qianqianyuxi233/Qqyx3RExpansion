@@ -25,7 +25,7 @@ namespace Qqyx3RExpansion;
 /// 「冰封凝视（Freezing Glance）」——3.5《Complete Mage》，惑控系，术士 / 法师 6 环。
 ///
 /// <para>
-/// 原文：你的双眼变得如坟墓般寒冷。你获得一种凝视攻击，每轮一次以一个自由动作，
+/// 原文：你的双眼变得如坟墓般寒冷。你获得一种凝视攻击，以一个迅捷动作，
 /// 可以指定一个 60 尺内的生物，他必须成功通过意志豁免否则会冰冻在原地。
 /// 被冰冻的生物不能移动、攻击、施法或自我防卫，无法动弹，AC 失去敏捷与盾牌加值，
 /// 并在 AC 上受到 -4 减值；持续 1 分钟/每施法者等级。
@@ -33,7 +33,7 @@ namespace Qqyx3RExpansion;
 ///
 /// <para>
 /// 实现：法术给施法者挂 1 轮/CL 的「冰封凝视」buff，buff 带出凝视能力；
-/// 凝视是自由动作、选 60 尺内敌人，意志豁免失败挂「冰冻」buff
+/// 凝视是迅捷动作、选 60 尺内敌人，意志豁免失败挂「冰冻」buff
 /// （`Paralyzed` 条件 + AC -4），持续 1 分钟/CL。
 /// 游戏里没有「每轮一次」的通用刷新资源，所以凝视能力做成不限次数，
 /// 由玩家自己按每轮一次使用（房规）。
@@ -51,7 +51,7 @@ internal static class FreezingGlance {
     private const string SpellName = "冰封凝视";
     private const string SpellDescription =
         "你的双眼变得如坟墓般寒冷，摧毁你所凝视者的生命之火。\n"
-        + "你获得一种凝视攻击：每轮一次以一个自由动作，指定一个 60 尺内的生物，"
+        + "你获得一种凝视攻击：以一个迅捷动作，指定一个 60 尺内的生物，"
         + "他必须成功通过意志豁免，否则会冰冻在原地。\n"
         + "被冰冻的生物不能移动、攻击、施法或自我防卫；它在 AC 上失去敏捷与盾牌加值，"
         + "并受到 -4 减值。冰冻持续 1 分钟/每施法者等级。";
@@ -78,16 +78,16 @@ internal static class FreezingGlance {
             })
             .Configure();
 
-        // 2) 凝视能力：自由动作，目标一个生物，意志豁免
+        // 2) 凝视能力：迅捷动作，目标一个生物，意志豁免
         AbilityConfigurator.New("FreezingGlanceGaze", GazeAbilityGuid)
             .SetDisplayName(LocalizationTool.CreateString("FreezingGlance.Gaze.Name", "冰封凝视"))
             .SetDescription(LocalizationTool.CreateString("FreezingGlance.Gaze.Description",
-                "以一个自由动作凝视 60 尺内的一个生物。它必须通过意志豁免，"
+                "以一个迅捷动作凝视 60 尺内的一个生物。它必须通过意志豁免，"
                 + "否则冰冻在原地 1 分钟/每施法者等级。"))
             .SetIcon(icon == null ? null : icon.Icon)
             .SetType(AbilityType.Supernatural)
             .SetRange(AbilityRange.Long)
-            .SetActionType(UnitCommand.CommandType.Free)
+            .SetActionType(UnitCommand.CommandType.Swift)
             .SetCanTargetEnemies(true)
             .SetCanTargetFriends(false)
             .SetCanTargetSelf(false)
@@ -152,7 +152,7 @@ internal static class FreezingGlance {
         BuffConfigurator.New("FreezingGlanceBuff", BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("FreezingGlance.Buff.Name", "冰封凝视"))
             .SetDescription(LocalizationTool.CreateString("FreezingGlance.Buff.Description",
-                "你的双眼如坟墓般寒冷：每轮一次，你可以以一个自由动作凝视 60 尺内的一个生物，"
+                "你的双眼如坟墓般寒冷：你可以以一个迅捷动作凝视 60 尺内的一个生物，"
                 + "意志豁免失败则冰冻在原地 1 分钟/每施法者等级。"))
             .SetIcon(icon == null ? null : icon.Icon)
             .AddFacts(new List<Blueprint<BlueprintUnitFactReference>> {
