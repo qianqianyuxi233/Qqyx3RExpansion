@@ -107,6 +107,7 @@ public static class Main {
                 ConfigureSafely("塞壬的恩典", SirinesGrace.Configure);
                 ConfigureSafely("龙之力量", DraconicMight.Configure);
                 ConfigureSafely("信念", Conviction.Configure);
+                ConfigureSafely("箭矢散裂", Arrowsplit.Configure);
                 ConfigureSafely("群体信念", ConvictionMass.Configure);
                 ConfigureSafely("瑞雪之歌", Snowsong.Configure);
                 ConfigureSafely("腐囊强化", NecroticEmpowerment.Configure);
