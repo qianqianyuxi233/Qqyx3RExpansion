@@ -7,6 +7,8 @@ using BlueprintCore.Blueprints.Configurators.Items;
 using BlueprintCore.Blueprints.References;
 using BlueprintCore.Utils;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Items;
+using Kingmaker.Blueprints.Loot;
 using Kingmaker.Designers.EventConditionActionSystem.Evaluators;
 
 namespace Qqyx3RExpansion;
@@ -86,5 +88,16 @@ internal static class LegendaryPlacesShop {
         }
 
         Main.Log?.Log("[传说地点] 已创建独立商店，并挂到安妮维亚的对话（离开世界之伤）");
+    }
+
+    /// <summary>往「传说地点」商店里加商品（库存固定）。</summary>
+    internal static void AddItem(string itemGuid, int count) {
+        SharedVendorTableConfigurator
+            .For(BlueprintTool.GetRef<BlueprintSharedVendorTableReference>(TableGuid))
+            .AddLootItemsPackFixed(count, new LootItem {
+                m_Type = LootItemType.Item,
+                m_Item = BlueprintTool.GetRef<BlueprintItemReference>(itemGuid),
+            })
+            .Configure(false);
     }
 }
