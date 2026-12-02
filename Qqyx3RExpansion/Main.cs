@@ -104,6 +104,7 @@ public static class Main {
                 ConfigureSafely("蛙神寺（传说地点商品）", FrogGodFane.Configure);
                 ConfigureSafely("超魔风暴（传说地点商品）", MetamagicStorm.Configure);
                 ConfigureSafely("云座（传说地点商品）", CloudSeat.Configure);
+                ConfigureSafely("忏悔匣（传说地点商品）", Shriver.Configure);
                 ConfigureSafely("秘火戒指", MysticFireRing.Configure);
                 ConfigureSafely("移位脚镯", AnkletOfTranslocation.Configure);
                 ConfigureSafely("猛禽面具", RaptorsMask.Configure);
