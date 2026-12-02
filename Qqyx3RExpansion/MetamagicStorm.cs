@@ -1,4 +1,15 @@
+using System.Collections.Generic;
+using BlueprintCore.Blueprints.CustomConfigurators.Classes;
+using BlueprintCore.Blueprints.CustomConfigurators.UnitLogic.Abilities;
 using BlueprintCore.Blueprints.References;
+using BlueprintCore.Utils;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
+using Kingmaker.ElementsSystem;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.UnitLogic.Commands.Base;
+using Kingmaker.UnitLogic.Mechanics.Actions;
 
 namespace Qqyx3RExpansion;
 
@@ -12,10 +23,16 @@ namespace Qqyx3RExpansion;
 /// </para>
 ///
 /// <para>
-/// 由于原版**没有**「非升级时弹出专长选择」的机制（见 CHANGELOG 的说明），
-/// 这里按「一个超魔专长一个商品」处理：每个商品使用后直接给对应的超魔专长蓝图。
-/// 纯原版共有 11 个超魔专长，全部做成商品。
+/// 由于原版没有「非升级时弹出专长选择」的机制，这里按「一个超魔专长一个商品」处理。
+/// 并且每份超魔风暴**只能吃一次**：
 /// </para>
+///
+/// <list type="number">
+/// <item>使用任意一份 → 获得该份对应的超魔专长 + 标记特性「超魔风暴（已激活）」；</item>
+/// <item>标记存在期间，再用任何一份超魔风暴都**无效**；</item>
+/// <item>「超魔风暴（已激活）」自带能力「**遣散超魔风暴力量**」——
+/// 使用后删掉当初拿到的那个专长与标记，才能重新吃新的超魔风暴。</item>
+/// </list>
 /// </summary>
 internal static class MetamagicStorm {
 
@@ -29,6 +46,12 @@ internal static class MetamagicStorm {
     }
 
     private const int Cost = 5000;
+
+    // ---------- 框架蓝图 GUID ----------
+    /// <summary>「超魔风暴（已激活）」标记特性</summary>
+    private const string MarkerGuid = "8aa916c63c744f7d9a0ebfc0651c992f";
+    /// <summary>「遣散超魔风暴力量」能力</summary>
+    private const string DispelAbilityGuid = "97906f52eb814f5b88ef1d569ec06ad4";
 
     /// <summary>纯原版 11 个超魔专长。</summary>
     private static readonly Def[] Defs = {
@@ -68,13 +91,62 @@ internal static class MetamagicStorm {
     };
 
     internal static void Configure() {
+        var icon = LegendaryPlaceItem.BookIcon();
+
+        // 1) 「遣散超魔风暴力量」能力
+        var dispel = AbilityConfigurator.New("DispelMetamagicStorm", DispelAbilityGuid)
+            .SetDisplayName(LocalizationTool.CreateString("MetamagicStorm.Dispel.Name", "遣散超魔风暴力量"))
+            .SetDescription(LocalizationTool.CreateString("MetamagicStorm.Dispel.Description",
+                "你散去超魔风暴留在体内的力量：删掉它曾经赋予你的超魔专长，\n"
+                + "并移除「超魔风暴（已激活）」。之后你可以再次从超魔风暴中获取力量。"))
+            .SetIcon(icon)
+            .SetType(AbilityType.Supernatural)
+            .SetRange(AbilityRange.Personal)
+            .SetActionType(UnitCommand.CommandType.Standard)
+            .SetCanTargetSelf(true)
+            .AddComponent(new AbilityEffectRunAction {
+                name = "$MetamagicStorm$DispelAction",
+                Actions = new ActionList {
+                    Actions = new GameAction[] {
+                        new ContextActionDispelMetamagicStorm {
+                            name = "$MetamagicStorm$Dispel",
+                            m_Marker = BlueprintTool.GetRef<BlueprintFeatureReference>(MarkerGuid),
+                        },
+                    },
+                },
+            })
+            .Configure();
+
+        // 2) 标记特性「超魔风暴（已激活）」，自带遣散能力
+        FeatureConfigurator.New("MetamagicStormActivated", MarkerGuid)
+            .SetDisplayName(LocalizationTool.CreateString("MetamagicStorm.Marker.Name", "超魔风暴（已激活）"))
+            .SetDescription(LocalizationTool.CreateString("MetamagicStorm.Marker.Description",
+                "超魔风暴的力量仍在你体内流动。\n"
+                + "在你遣散它之前，再使用新的超魔风暴不会有效果。"))
+            .SetIcon(icon)
+            .SetIsClassFeature()
+            .AddFacts(new List<Blueprint<BlueprintUnitFactReference>> {
+                BlueprintTool.GetRef<BlueprintUnitFactReference>(DispelAbilityGuid),
+            })
+            .Configure();
+
+        // 3) 11 份超魔风暴商品
         foreach (var def in Defs) {
+            var grant = new ContextActionGrantMetamagicStorm {
+                name = "$MetamagicStorm$Grant",
+                m_Feature = BlueprintTool.GetRef<BlueprintFeatureReference>(def.FeatGuid),
+                m_Marker = BlueprintTool.GetRef<BlueprintFeatureReference>(MarkerGuid),
+            };
+
             LegendaryPlaceItem.Create("MetamagicStorm" + def.Key,
                 "超魔风暴（" + def.Name + "）",
                 "超魔风暴就像夜空中一片多重色彩的闪烁光芒：绿色、蓝色、红色和紫色的光芒以无尽的排列闪烁，"
                 + "在漆黑的天幕中形成一抹宝石般的阴影。它没有声音，但下方的土地上弥漫着一阵甜美的香气。\n"
-                + "你成功从中抽取了能量，获得「超魔：" + def.Name + "」作为奖励专长。",
-                def.FeatGuid, def.ItemGuid, def.AbilityGuid, Cost);
+                + "你成功从中抽取了能量，获得「超魔：" + def.Name + "」作为奖励专长，"
+                + "并获得「超魔风暴（已激活）」——在遣散之前无法再次获得超魔风暴的好处。",
+                def.FeatGuid, def.ItemGuid, def.AbilityGuid, Cost, grant);
         }
+
+        Main.Log?.Log("[超魔风暴] 已注册 11 份商品 + 「已激活」标记 + 遣散能力");
     }
 }

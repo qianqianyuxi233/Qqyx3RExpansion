@@ -60,10 +60,15 @@ internal static class LegendaryPlaceItem {
     /// <param name="abilityGuid">使用能力的蓝图 GUID</param>
     /// <param name="cost">售价（GP）</param>
     internal static void Create(string key, string name, string description, string featGuid,
-            string itemGuid, string abilityGuid, int cost) {
+            string itemGuid, string abilityGuid, int cost, GameAction grantAction = null) {
         var icon = BookIcon();
         var feat = BlueprintTool.Get<BlueprintFeature>(featGuid);
         var featName = feat == null ? "" : feat.Name;
+
+        var action = grantAction ?? (GameAction)new ContextActionAddFeature {
+            name = "$LegendPlace$AddFeature",
+            m_PermanentFeature = BlueprintTool.GetRef<BlueprintFeatureReference>(featGuid),
+        };
 
         var ability = AbilityConfigurator.New("LegendPlace" + key + "Ability", abilityGuid)
             .SetDisplayName(LocalizationTool.CreateString("LegendPlace." + key + ".Name", name))
@@ -77,12 +82,7 @@ internal static class LegendaryPlaceItem {
                 name = "$LegendPlace$RunAction",
                 SavingThrowType = Kingmaker.EntitySystem.Stats.SavingThrowType.Unknown,
                 Actions = new ActionList {
-                    Actions = new GameAction[] {
-                        new ContextActionAddFeature {
-                            name = "$LegendPlace$AddFeature",
-                            m_PermanentFeature = BlueprintTool.GetRef<BlueprintFeatureReference>(featGuid),
-                        },
-                    },
+                    Actions = new GameAction[] { action },
                 },
             })
             .Configure();
