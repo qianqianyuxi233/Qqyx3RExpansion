@@ -61,8 +61,14 @@ public class ContextActionSpawnIceAssassin : ContextAction {
             return;
         }
 
-        // 设为玩家阵营：为玩家作战
-        spawned.SwitchFactions(Game.Instance.BlueprintRoot.PlayerFaction, true);
+        // 注册为施法者的「克隆宠物」：宠物槽负责跨地图跟随与长休保留
+        var caster = base.Context.MaybeCaster;
+        if (caster != null) {
+            caster.Descriptor.Ensure<UnitPartPetMaster>().AddPet(spawned, PetType.Clone);
+        } else {
+            // 拿不到施法者时退回普通场景单位
+            spawned.SwitchFactions(Game.Instance.BlueprintRoot.PlayerFaction, true);
+        }
 
         // 寒系：免疫寒冷
         var buff = m_FrostBuff == null ? null : m_FrostBuff.Get();
