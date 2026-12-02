@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BlueprintCore.Blueprints.Configurators.Items;
 using BlueprintCore.Blueprints.Configurators.Items.Ecnchantments;
 using BlueprintCore.Blueprints.Configurators.Items.Equipment;
 using BlueprintCore.Blueprints.CustomConfigurators;
@@ -9,6 +10,7 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Items.Armors;
 using Kingmaker.Blueprints.Items.Equipment;
+using Kingmaker.Blueprints.Loot;
 using Kingmaker.Designers.Mechanics.EquipmentEnchants;
 using Kingmaker.Designers.Mechanics.Facts;
 using Kingmaker.Enums;
@@ -91,7 +93,34 @@ internal static class NewItems {
         ConfigureVestOfTheArchmagi();
         ConfigureSandalsOfTheVagabond();
         ConfigureRobeOfTheVagabond();
-        Main.Log?.Log("[物品] 已注册「大贤者法衣」「流浪者草鞋」「流浪者长袍」");
+
+        // 三件都是「衣物 / 鞋」类，挂到提夫林杂货商与第一章沃尔吉夫
+        foreach (var guid in new[] { VestItemGuid, SandalsItemGuid, RobeItemGuid }) {
+            AddToVendor("VendorTiefling", VendorTieflingTableGuid, guid);
+            AddToVendor("WoljifShop", WoljifShopTableGuid, guid);
+        }
+
+        Main.Log?.Log("[物品] 已注册「大贤者法衣」「流浪者草鞋」「流浪者长袍」，并挂到 2 张商人表");
+    }
+
+    // ---------- 商人表 ----------
+
+    /// <summary>提夫林杂货商（第三章 Drezen）</summary>
+    private const string VendorTieflingTableGuid = "d0a54c0af02eed44488c15108fed0433";
+    /// <summary>第一章保卫者之心的沃尔吉夫</summary>
+    private const string WoljifShopTableGuid = "a8c181f20ae888b4aa7227c2903207e4";
+
+    private static void AddToVendor(string name, string tableGuid, string itemGuid) {
+        SharedVendorTableConfigurator.For(BlueprintTool.GetRef<BlueprintSharedVendorTableReference>(tableGuid))
+            .AddComponent(new LootItemsPackFixed {
+                name = "$Vendor$" + name + "$" + itemGuid,
+                m_Item = new LootItem {
+                    m_Type = LootItemType.Item,
+                    m_Item = BlueprintTool.GetRef<BlueprintItemReference>(itemGuid),
+                },
+                m_Count = 1,
+            })
+            .Configure();
     }
 
     // ==================== 大贤者法衣 ====================
