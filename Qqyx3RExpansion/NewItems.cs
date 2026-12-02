@@ -94,16 +94,30 @@ internal static class NewItems {
         ConfigureSandalsOfTheVagabond();
         ConfigureRobeOfTheVagabond();
 
-        // 三件都是「衣物 / 鞋」类，挂到提夫林杂货商与第一章沃尔吉夫
-        foreach (var guid in new[] { VestItemGuid, SandalsItemGuid, RobeItemGuid }) {
+        // 大贤者法衣是传说物品，不放在第一章就能买的商人那里 ——
+        // 只挂到**第四章午夜群岛**的 Shaxah（`ShaxahVendorTable` 是唯一一个
+        // 被 NPC 的 AddLootToVendorTable.m_Loot 真正引用的后期共享表；
+        // 第五章那批 `*_Chapter5VendorTable` / `RE_Chapter5*` 全是孤儿表）。
+        AddToVendor("ShaxahChapter4", ShaxahChapter4TableGuid, VestItemGuid);
+
+        // 草鞋、长袍是普通奇物，挂在提夫林杂货商与第一章沃尔吉夫
+        foreach (var guid in new[] { SandalsItemGuid, RobeItemGuid }) {
             AddToVendor("VendorTiefling", VendorTieflingTableGuid, guid);
             AddToVendor("WoljifShop", WoljifShopTableGuid, guid);
         }
 
-        Main.Log?.Log("[物品] 已注册「大贤者法衣」「流浪者草鞋」「流浪者长袍」，并挂到 2 张商人表");
+        Main.Log?.Log("[物品] 已注册「大贤者法衣（第四章 Shaxah）」「流浪者草鞋 / 长袍（提夫林 / 沃尔吉夫）」");
     }
 
     // ---------- 商人表 ----------
+
+    /// <summary>
+    /// 第四章午夜群岛的 Shaxah 商人。
+    /// 验证方式：`Units/NPC/Unique/Act_4_MidnightIsles/Shaxah_Xorges/ShaxahVendor.jbp`
+    /// 带 `AddLootToVendorTable { m_Loot = 2c4120df… }`，该 GUID 指向
+    /// `Items/Vendors/Chapter4/ShaxahVendorTable`（BlueprintSharedVendorTable）。
+    /// </summary>
+    private const string ShaxahChapter4TableGuid = "2c4120dfb728c4841a5fe356eaaf0e25";
 
     /// <summary>提夫林杂货商（第三章 Drezen）</summary>
     private const string VendorTieflingTableGuid = "d0a54c0af02eed44488c15108fed0433";
