@@ -106,6 +106,7 @@ public static class Main {
                 ConfigureSafely("云座（传说地点商品）", CloudSeat.Configure);
                 ConfigureSafely("忏悔匣（传说地点商品）", Shriver.Configure);
                 ConfigureSafely("冰封凝视", FreezingGlance.Configure);
+                ConfigureSafely("心脏冻毙", Heartfreeze.Configure);
                 ConfigureSafely("秘火戒指", MysticFireRing.Configure);
                 ConfigureSafely("移位脚镯", AnkletOfTranslocation.Configure);
                 ConfigureSafely("猛禽面具", RaptorsMask.Configure);
