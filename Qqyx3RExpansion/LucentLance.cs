@@ -185,7 +185,14 @@ internal static class LucentLance {
             .AddToSpellList(ClericLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.ClericSpellList.ToString()))
             // A1：牧师表 → 萨满同环
             .AddToSpellList(ClericLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.ShamanSpelllist.ToString()))
+            // A2：牧师表 + ≤6 环 + 战斗类型 → 审判者 / 战斗祭司
+            .AddToSpellList(ClericLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.InquisitorSpellList.ToString()))
+            .AddToSpellList(ClericLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WarpriestSpelllist.ToString()))
             .AddToSpellList(ArcaneLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WizardSpellList.ToString()))
+            // B：奥术侧巫师表；≤6 环再加魔战士与炼金术士
+            .AddToSpellList(ArcaneLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WitchSpellList.ToString()))
+            .AddToSpellList(ArcaneLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.MagusSpellList.ToString()))
+            .AddToSpellList(ArcaneLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.AlchemistSpellList.ToString()))
             .OnConfigure(bp => {
                 bp.SpellResistance = true;   // 原文：法术抗力：有
                 bp.LocalizedDuration = LocalizationTool.CreateString("LucentLance.Duration", "立即");

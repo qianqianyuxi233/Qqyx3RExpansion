@@ -118,6 +118,8 @@ internal static class StunRay {
                 },
             })
             .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WizardSpellList.ToString()))
+            // 规则 B：奥术法术加巫师表（7 环不触发炼金 / 魔战）
+            .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WitchSpellList.ToString()))
             .OnConfigure(bp => {
                 bp.SpellResistance = true;   // 原文：法术抗力：可
                 bp.LocalizedDuration = LocalizationTool.CreateString("StunRay.Duration", "1d4+1轮");
