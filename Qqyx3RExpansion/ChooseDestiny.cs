@@ -31,7 +31,7 @@ namespace Qqyx3RExpansion;
 /// Community / Darkness / Death / Destruction / Earth / Evil / Fire / Glory / Good / Healing /
 /// Knowledge / Law / Liberation / Luck / Madness / Magic / Nobility / Plant / Protection /
 /// Repose / Rune / Scalykind / Strength / Sun / Travel / Trickery / War / Water / Weather），
-/// 所以做成**术士 / 法师 9 环**的奥术。
+/// 所以做成**牧师 9 环**的神术。
 /// </para>
 ///
 /// <para>
@@ -118,7 +118,7 @@ internal static class ChooseDestiny {
                     },
                 },
             })
-            .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WizardSpellList.ToString()))
+            .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.ClericSpellList.ToString()))
             .OnConfigure(bp => {
                 bp.SpellResistance = false;   // 自身增益，不过 SR
                 bp.LocalizedDuration = LocalizationTool.CreateString("ChooseDestiny.Duration", "1轮/等级");
@@ -127,6 +127,6 @@ internal static class ChooseDestiny {
             })
             .Configure();
 
-        Main.Log?.Log("[拣选命运] 已注册：术士/法师 9 环（游戏无命运领域）");
+        Main.Log?.Log("[拣选命运] 已注册：牧师 9 环（游戏无命运领域）");
     }
 }
