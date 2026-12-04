@@ -14,6 +14,7 @@ using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Mechanics;
 using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.UnitLogic.Mechanics.Components;
+using Kingmaker.UnitLogic.Mechanics.Properties;
 using BlueprintCore.Blueprints.CustomConfigurators.UnitLogic.Abilities;
 using BlueprintCore.Blueprints.CustomConfigurators.UnitLogic.Buffs;
 using BlueprintCore.Blueprints.References;
@@ -45,6 +46,8 @@ internal static class FreezingGlance {
     private const string BuffGuid = "a6428c8e5e8e46a085c96a2cf681c7a1";
     private const string GazeAbilityGuid = "457f71219d5b4092bce571cf59650cf0";
     private const string FrozenBuffGuid = "731e5c64349c4b378344d43c77a46114";
+    /// <summary>凝视豁免 DC 计算用的自定义属性（16 + max(智力, 魅力) 调整值）</summary>
+    private const string FreezingGlanceDCPropertyGuid = "9537867a506342f582c0883bac2f127e";
 
     private const int SpellLevel = 6;
 
@@ -57,6 +60,12 @@ internal static class FreezingGlance {
         + "并受到 -4 减值。冰冻持续 1 分钟/每施法者等级。";
 
     internal static void Configure() {
+        // DC 属性：16（10 + 6 环）+ max(智力, 魅力) 调整值
+        var dcProperty = BlueprintTool.Create<BlueprintUnitProperty>(
+            "FreezingGlanceDCProperty", FreezingGlanceDCPropertyGuid);
+        dcProperty.BaseValue = 16;
+        dcProperty.ComponentsArray = new BlueprintComponent[] { new MaxIntChaBonusGetter() };
+
         var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.HoldPerson.ToString());
 
         // 1) 冰冻 buff：不能行动 + AC -4
@@ -99,11 +108,14 @@ internal static class FreezingGlance {
                         new ContextActionSavingThrow {
                             name = "$FreezingGlance$WillSave",
                             Type = Kingmaker.EntitySystem.Stats.SavingThrowType.Will,
-                            // 凝视是 Su 能力，默认 DC 只有 10；这里固定成「10 + 6 环 + 魅力」的近似值
+                            // DC = 10 + 6 环 + max(智力, 魅力) 调整值。
+                            // 基础 16 写在自定义 UnitProperty 的 BaseValue 里，属性调整值由
+                            // MaxIntChaBonusGetter 提供（ContextValue 本身不支持取属性调整值）。
                             HasCustomDC = true,
                             CustomDC = new ContextValue {
-                                ValueType = ContextValueType.Simple,
-                                Value = 16,
+                                ValueType = ContextValueType.CasterCustomProperty,
+                                m_CustomProperty = BlueprintTool.GetRef<BlueprintUnitPropertyReference>(
+                                    FreezingGlanceDCPropertyGuid),
                             },
                             Actions = new ActionList {
                                 Actions = new GameAction[] {
