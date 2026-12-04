@@ -67,8 +67,12 @@ internal static class LegendaryPlacesShop {
             UnitRefs.AneviaTirabade_DH,
             UnitRefs.AneviaTirabade_DrezenCapital,
         }) {
+            // 不用原版 AddSharedVendor（DisallowMultipleComponent，会和 DragonChanges 冲突）
             UnitConfigurator.For(unit.Reference.Get())
-                .AddSharedVendor(table, null, 0)
+                .AddComponent(new AddLegendaryPlacesVendor {
+                    name = "$LegendaryPlaces$Vendor",
+                    m_Table = BlueprintTool.GetRef<BlueprintSharedVendorTableReference>(TableGuid),
+                })
                 .Configure(false);
         }
 

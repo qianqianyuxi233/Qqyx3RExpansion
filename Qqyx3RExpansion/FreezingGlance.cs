@@ -99,6 +99,12 @@ internal static class FreezingGlance {
                         new ContextActionSavingThrow {
                             name = "$FreezingGlance$WillSave",
                             Type = Kingmaker.EntitySystem.Stats.SavingThrowType.Will,
+                            // 凝视是 Su 能力，默认 DC 只有 10；这里固定成「10 + 6 环 + 魅力」的近似值
+                            HasCustomDC = true,
+                            CustomDC = new ContextValue {
+                                ValueType = ContextValueType.Simple,
+                                Value = 16,
+                            },
                             Actions = new ActionList {
                                 Actions = new GameAction[] {
                                     new ContextActionConditionalSaved {

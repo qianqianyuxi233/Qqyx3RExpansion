@@ -143,7 +143,7 @@ internal static class NewItems {
         var icon = BlueprintTool.Get<BlueprintItemArmor>(VestIconGuid).Icon;
 
         // 1) 每日 3 次「回忆法术」的资源
-        AbilityResourceConfigurator.New("VestResource", VestResourceGuid)
+        var resource = AbilityResourceConfigurator.New("VestResource", VestResourceGuid)
             .SetMaxAmount(ResourceAmountBuilder.New(VestRestoresPerDay))
             .Configure();
 
@@ -216,6 +216,8 @@ internal static class NewItems {
             .AddFacts(new List<Blueprint<BlueprintUnitFactReference>> {
                 restoreAbility.ToReference<BlueprintUnitFactReference>(),
             })
+            // ⚠ 必须显式授予资源，否则「回忆法术」的次数恒为 0
+            .AddAbilityResources(resource: resource, restoreAmount: true)
             .Configure();
 
         // 4) 附魔：装备时给 Feature
