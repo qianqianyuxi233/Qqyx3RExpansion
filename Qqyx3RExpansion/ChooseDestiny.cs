@@ -119,6 +119,8 @@ internal static class ChooseDestiny {
                 },
             })
             .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.ClericSpellList.ToString()))
+            // 规则 A1：牧师表的法术必须同环进萨满表
+            .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.ShamanSpelllist.ToString()))
             .OnConfigure(bp => {
                 bp.SpellResistance = false;   // 自身增益，不过 SR
                 bp.LocalizedDuration = LocalizationTool.CreateString("ChooseDestiny.Duration", "1轮/等级");
