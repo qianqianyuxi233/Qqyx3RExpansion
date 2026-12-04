@@ -97,6 +97,8 @@ internal static class GiantSize {
                 },
             })
             .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WizardSpellList.ToString()))
+            // 规则 B：奥术法术加巫师表
+            .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WitchSpellList.ToString()))
             .OnConfigure(bp => {
                 bp.SpellResistance = false;   // 自身增益
                 bp.LocalizedDuration = LocalizationTool.CreateString("GiantSize.Duration", "1分钟");
