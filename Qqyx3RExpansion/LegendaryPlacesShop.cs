@@ -72,11 +72,13 @@ internal static class LegendaryPlacesShop {
         }
 
         // 3) 对话选项：选中即打开商店
+        // 用「交互单位」（发起对话的希拉）而不是「对话第一发言者」：
+        // 队友对话的第一发言者常常是玩家自己，玩家身上没有 vendor，点了不会开商店。
         var answer = AnswerConfigurator.New("LegendaryPlacesAnswer", AnswerGuid)
             .SetText(LocalizationTool.CreateString("LegendaryPlaces.Answer", AnswerText))
             .SetOnSelect(ActionsBuilderMiscEx.StartTrade(
                 ActionsBuilder.New(),
-                new DialogFirstSpeaker()))
+                new InteractingUnit()))
             .Configure(false);
 
         // 4) 塞进希拉主对话的答案列表
