@@ -161,6 +161,10 @@ internal static class Heartfreeze {
                 },
             })
             .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WizardSpellList.ToString()))
+            // 规则 B：奥术法术加巫师表；6 环（≤6）加炼金术士与魔战士
+            .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WitchSpellList.ToString()))
+            .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.AlchemistSpellList.ToString()))
+            .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.MagusSpellList.ToString()))
             .OnConfigure(bp => {
                 bp.SpellResistance = true;
                 bp.LocalizedDuration = LocalizationTool.CreateString("Heartfreeze.Duration", "瞬时");
