@@ -112,6 +112,7 @@ public static class Main {
                 ConfigureSafely("光之矛", LucentLance.Configure);
                 ConfigureSafely("震慑射线", StunRay.Configure);
                 ConfigureSafely("真名", TrueName.Configure);
+                ConfigureSafely("反魔场", AntimagicField.Configure);
                 // 冰魅杀手暂时屏蔽：生成敌人蓝图 + 宠物槽的组合行为不可控，等以后重做
                 // ConfigureSafely("冰魅杀手", IceAssassin.Configure);
                 ConfigureSafely("秘火戒指", MysticFireRing.Configure);
