@@ -5,6 +5,9 @@ using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
 using Kingmaker.PubSubSystem;
 using Kingmaker.UnitLogic.FactLogic;
+using Kingmaker.UnitLogic.Abilities;
+using TabletopTweaks.Core.MechanicsChanges;
+using TabletopTweaks.Core.ModLogic;
 
 namespace Qqyx3RExpansion;
 
@@ -30,6 +33,9 @@ internal static class FellDrain {
     /// <summary>「衰败吸取」专长</summary>
     internal const string FeatGuid = "c7faef596d9f4f8abf2ef0d1560d6a86";
 
+    /// <summary>自定义超魔位：2^27，TTT 的枚举最高到 2^26（Twin）</summary>
+    internal static readonly Metamagic FellDrainBit = (Metamagic)134217728;
+
     /// <summary>占用高两级法术位</summary>
     private const int SpellLevelCost = 2;
 
@@ -40,41 +46,55 @@ internal static class FellDrain {
         + "若目标存活，负向等级会在 min(15, 你的施法者等级) 小时后消失，不需要强韧豁免。\n"
         + "衰败吸取的法术占用高两级的法术位。";
 
+    /// <summary>
+    /// TTT-Core 的 <c>Main</c> 是 internal，但 <c>TTTContext</c> 字段是 public static，
+    /// 反射拿一次。
+    /// </summary>
+    private static ModContextBase GetTttContext() {
+        try {
+            var type = typeof(MetamagicExtention).Assembly.GetType("TabletopTweaks.Core.Main");
+            var field = type?.GetField("TTTContext",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+            return field?.GetValue(null) as ModContextBase;
+        } catch (System.Exception e) {
+            Main.Log?.Error("[衰败吸取] 拿 TTTContext 失败: " + e.Message);
+            return null;
+        }
+    }
+
     internal static void Configure() {
         var icon = BlueprintTool.Get<BlueprintFeature>(FeatureRefs.HeightenSpellFeat.ToString());
 
-        // 1) 注册自定义超魔
-        CustomMetamagicFramework.Register(
-            CustomMetamagicFramework.FellDrain,
-            FeatName,
-            icon == null ? null : icon.Icon,
-            SpellLevelCost);
-
-        // 2) 专长：标准超魔专长形态
-        FeatureConfigurator.New("FellDrain", FeatGuid)
+        // 1) 专长：标准超魔专长形态（Metamagic 用 TTT 体系允许的高位）
+        var feat = FeatureConfigurator.New("FellDrain", FeatGuid)
             .SetDisplayName(LocalizationTool.CreateString("FellDrain.Name", FeatName))
             .SetDescription(LocalizationTool.CreateString("FellDrain.Description", FeatDescription))
             .SetIcon(icon == null ? null : icon.Icon)
             .SetIsClassFeature()
             .AddComponent(new AddMetamagicFeat {
                 name = "$FellDrain$Metamagic",
-                Metamagic = CustomMetamagicFramework.FellDrain,
+                Metamagic = FellDrainBit,
             })
             .Configure();
 
+        // 2) 注册到 TabletopTweaks-Core（它负责收集 / 环数 / 图标 / UI 文本）
+        MetamagicExtention.RegisterMetamagic(
+            GetTttContext(),
+            FellDrainBit,
+            FeatName,
+            icon == null ? null : icon.Icon,
+            SpellLevelCost,
+            null,
+            new FellDrainMechanics(),
+            feat);
+
         // 3) 加入专长池
-        var feat = BlueprintTool.Get<BlueprintFeature>(FeatGuid);
-        if (feat != null) {
-            try {
-                FeatPools.AddToBasicFeats(feat);
-            } catch (System.Exception e) {
-                Main.Log?.Error("[衰败吸取] 加入专长池失败: " + e.Message);
-            }
+        try {
+            FeatPools.AddToBasicFeats(feat);
+        } catch (System.Exception e) {
+            Main.Log?.Error("[衰败吸取] 加入专长池失败: " + e.Message);
         }
 
-        // 4) 订阅伤害事件
-        EventBus.Subscribe(new FellDrainMechanics());
-
-        Main.Log?.Log("[衰败吸取] 已注册：+2 环自定义超魔");
+        Main.Log?.Log("[衰败吸取] 已通过 TTT 注册：+2 环自定义超魔");
     }
 }
