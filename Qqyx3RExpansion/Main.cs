@@ -107,6 +107,7 @@ public static class Main {
                 ConfigureSafely("忏悔匣（传说地点商品）", Shriver.Configure);
                 ConfigureSafely("冰封凝视", FreezingGlance.Configure);
                 ConfigureSafely("心脏冻毙", Heartfreeze.Configure);
+                ConfigureSafely("拣选命运", ChooseDestiny.Configure);
                 // 冰魅杀手暂时屏蔽：生成敌人蓝图 + 宠物槽的组合行为不可控，等以后重做
                 // ConfigureSafely("冰魅杀手", IceAssassin.Configure);
                 ConfigureSafely("秘火戒指", MysticFireRing.Configure);
