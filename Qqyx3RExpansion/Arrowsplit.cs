@@ -60,12 +60,12 @@ internal static class Arrowsplit {
         + "你必须在施放本法术的当轮内射出，否则法术消散。";
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintFeature>(ManyshotGuid);
+        var icon = IconLoader.Load("Arrowsplit.jpg");
 
         BuffConfigurator.New("ArrowsplitBuff", BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("Arrowsplit.Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Arrowsplit.Buff.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .OnConfigure(bp => {
                 bp.Components = new List<BlueprintComponent> {
                     new ArrowsplitAttack { name = "$Arrowsplit$Attack" },
@@ -77,7 +77,7 @@ internal static class Arrowsplit {
             // 只复制字段：Range = Personal、动画、可用超魔
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(CatsGraceGuid), c => false)
             .SetType(AbilityType.Spell)
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetDisplayName(LocalizationTool.CreateString("Arrowsplit.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Arrowsplit.Description", SpellDescription))
             .AddComponent(new SpellComponent {

@@ -63,13 +63,14 @@ internal static class FellDrain {
     }
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintFeature>(FeatureRefs.HeightenSpellFeat.ToString());
+        // 视觉上沿用「顽强法术」的超魔图标（同一套超魔底板）
+        var icon = Metamagic.Persistent.SpellIcon();
 
         // 1) 专长：标准超魔专长形态（Metamagic 用 TTT 体系允许的高位）
         var feat = FeatureConfigurator.New("FellDrain", FeatGuid)
             .SetDisplayName(LocalizationTool.CreateString("FellDrain.Name", FeatName))
             .SetDescription(LocalizationTool.CreateString("FellDrain.Description", FeatDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetIsClassFeature()
             .AddComponent(new AddMetamagicFeat {
                 name = "$FellDrain$Metamagic",
@@ -82,7 +83,7 @@ internal static class FellDrain {
             GetTttContext(),
             FellDrainBit,
             FeatName,
-            icon == null ? null : icon.Icon,
+            icon,
             SpellLevelCost,
             null,
             new FellDrainMechanics(),

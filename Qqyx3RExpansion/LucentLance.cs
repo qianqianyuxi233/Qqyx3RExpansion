@@ -49,14 +49,14 @@ internal static class LucentLance {
         + "并受到每施法者等级 1d6（最多 15d6）的伤害。";
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.ScorchingRay.ToString());
+        var icon = IconLoader.Load("LucentLance.jpg");
 
         // 1) 目盲 / 目眩 buff
         BuffConfigurator.New("LucentLanceBlindBuff", BlindBuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("LucentLance.Blind.Name", "光之矛：目盲"))
             .SetDescription(LocalizationTool.CreateString("LucentLance.Blind.Description",
                 "强烈的光芒刺瞎了你的双眼。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new AddCondition {
                 name = "$LucentLance$Blind",
                 Condition = UnitCondition.Blindness,
@@ -67,7 +67,7 @@ internal static class LucentLance {
             .SetDisplayName(LocalizationTool.CreateString("LucentLance.Dazzle.Name", "光之矛：目眩"))
             .SetDescription(LocalizationTool.CreateString("LucentLance.Dazzle.Description",
                 "你的眼睛被强光刺得发花。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new AddCondition {
                 name = "$LucentLance$Dazzle",
                 Condition = UnitCondition.Dazzled,
@@ -78,7 +78,7 @@ internal static class LucentLance {
         AbilityConfigurator.New("LucentLance", SpellGuid)
             .SetDisplayName(LocalizationTool.CreateString("LucentLance.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("LucentLance.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Close)
             .SetActionType(UnitCommand.CommandType.Standard)

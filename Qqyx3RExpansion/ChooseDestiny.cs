@@ -52,7 +52,7 @@ internal static class ChooseDestiny {
         + "法术持续时间内，当你进行攻击、技能、属性或豁免检定时，可以掷两次骰并选择更高的那个。";
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.TrueSeeing.ToString());
+        var icon = IconLoader.Load("ChooseDestiny.jpg");
 
         // 1) buff：所有 d20 掷两次取高
         BuffConfigurator.New("ChooseDestinyBuff", BuffGuid)
@@ -60,7 +60,7 @@ internal static class ChooseDestiny {
             .SetDescription(LocalizationTool.CreateString("ChooseDestiny.Buff.Description",
                 "你看见通向成功的每一条道路。\n"
                 + "攻击、技能、属性与豁免检定掷两次骰，取更高的一次。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new ChooseDestinyFortune { name = "$ChooseDestiny$Fortune" })
             .Configure();
 
@@ -68,7 +68,7 @@ internal static class ChooseDestiny {
         AbilityConfigurator.New("ChooseDestiny", SpellGuid)
             .SetDisplayName(LocalizationTool.CreateString("ChooseDestiny.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("ChooseDestiny.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Personal)
             .SetActionType(UnitCommand.CommandType.Swift)

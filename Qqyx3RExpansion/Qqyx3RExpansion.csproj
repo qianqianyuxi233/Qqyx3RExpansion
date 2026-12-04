@@ -34,6 +34,7 @@
 		<None Include="LocalizedStrings.json" CopyToOutputDirectory="PreserveNewest" />
 		<!-- 魂之弓的灵箭附魔图标（自带的 PNG，不打进 dll，随 Mod 目录一起部署） -->
 		<None Include="Assets\**\*.png" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\**\*.jpg" CopyToOutputDirectory="PreserveNewest" />
 	</ItemGroup>
 	<!-- ILRepack 合并逻辑在 ILRepack.targets 中定义，以兼容 dotnet CLI 构建 -->
 

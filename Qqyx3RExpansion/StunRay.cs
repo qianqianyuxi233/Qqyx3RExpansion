@@ -45,14 +45,14 @@ internal static class StunRay {
         + "若目标通过强韧豁免，则只会被震慑 1 轮。";
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.LightningBolt.ToString());
+        var icon = IconLoader.Load("StunRay.jpg");
 
         // 1) 震慑 buff
         BuffConfigurator.New("StunRayStunBuff", StunBuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("StunRay.Buff.Name", "震慑"))
             .SetDescription(LocalizationTool.CreateString("StunRay.Buff.Description",
                 "电流窜过你的身体，你无法行动。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new AddCondition {
                 name = "$StunRay$Stunned",
                 Condition = UnitCondition.Stunned,
@@ -63,7 +63,7 @@ internal static class StunRay {
         AbilityConfigurator.New("StunRay", SpellGuid)
             .SetDisplayName(LocalizationTool.CreateString("StunRay.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("StunRay.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Close)
             .SetActionType(UnitCommand.CommandType.Standard)
