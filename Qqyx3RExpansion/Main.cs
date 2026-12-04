@@ -182,7 +182,7 @@ public static class Main {
         // （以及其他 mod 可能也加过专长）之后再同步一次，这样本 mod 和其他 mod
         // 的专长都能出现在缺陷补偿池里。
         Drawbacks.SyncBonusFeats();
-            LegendaryPlacesShop.Verify();
+
 
         // 诊断：确认缺陷的两个选择表真的写进了 1 级共享进度表。
         try {
