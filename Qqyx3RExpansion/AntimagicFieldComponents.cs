@@ -15,9 +15,13 @@ namespace Qqyx3RExpansion;
 /// 判定方式：
 /// <list type="bullet">
 /// <item>召唤生物：<c>unit.Get&lt;UnitPartSummonedMonster&gt;() != null</c>；</item>
-/// <item>虚体：单位的任一 feature 带 <c>AddIncorporealDamageDivisor</c> 或
-/// <c>IncorporealACBonus</c> 组件（游戏没有专门的「虚体」标记 fact）；</item>
-/// <item>不死：<c>unit.Descriptor.IsUndead</c>（内部检查 <c>UndeadType</c> fact）。</item>
+/// <item>虚体不死生物：<b>必须同时满足</b>下面两条，不是「或」关系——
+///   <list type="bullet">
+///   <item>不死：<c>unit.Descriptor.IsUndead</c>（内部检查 <c>UndeadType</c> fact）；</item>
+///   <item>虚体：单位的任一 feature 带 <c>AddIncorporealDamageDivisor</c> 或
+///   <c>IncorporealACBonus</c> 组件（游戏没有专门的「虚体」标记 fact）。</item>
+///   </list>
+/// </item>
 /// </list>
 /// </para>
 ///
