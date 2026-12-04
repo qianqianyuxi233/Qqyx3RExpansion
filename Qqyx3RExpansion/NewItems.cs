@@ -9,6 +9,7 @@ using BlueprintCore.Utils;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
 using Kingmaker.Blueprints.Items.Armors;
+using Kingmaker.Blueprints.Items.Components;
 using Kingmaker.Blueprints.Items.Equipment;
 using Kingmaker.Blueprints.Loot;
 using Kingmaker.Designers.Mechanics.EquipmentEnchants;
@@ -241,6 +242,12 @@ internal static class NewItems {
             .SetIcon(icon)
             .SetCost(VestCost)
             .SetEnchantments(enchant.ToReference<BlueprintEquipmentEnchantmentReference>())
+            // 物品能力默认被 GetDefaultActionType 强制成标准动作；
+            // 这个组件专门用来给物品能力覆盖动作类型。
+            .AddComponent(new CustomItemAbilityActionType {
+                name = "$Vest$ActionType",
+                m_ActionType = UnitCommand.CommandType.Swift,
+            })
             .Configure();
     }
 
