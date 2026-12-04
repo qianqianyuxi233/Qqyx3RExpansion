@@ -1,0 +1,80 @@
+using BlueprintCore.Blueprints.CustomConfigurators.Classes;
+using BlueprintCore.Blueprints.References;
+using BlueprintCore.Utils;
+using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes;
+using Kingmaker.PubSubSystem;
+using Kingmaker.UnitLogic.FactLogic;
+
+namespace Qqyx3RExpansion;
+
+/// <summary>
+/// 「衰败吸取（Fell Drain）」——3.5《Libris Mortis》，超魔专长。
+///
+/// <para>
+/// 效果：把一个造成伤害的法术改成「伤害 + 给目标 1 个负向等级」；
+/// 若目标负向等级总数超过其生命骰，它当场死亡；
+/// 否则负向等级在 min(15, 施法者等级) 小时后消失（不需要强韧检定）。
+/// 占用高两级法术位。
+/// </para>
+///
+/// <para>
+/// 实现基于 <see cref="CustomMetamagicFramework"/>：游戏原版 <c>Metamagic</c> 枚举
+/// 12 个位全占，但高位空闲，可以像 TTT-Core 那样注册「自定义超魔」。
+/// 专长本身是标准超魔专长：<c>AddMetamagicFeat { Metamagic = 自定义位 }</c>。
+/// 实际效果由 <see cref="FellDrainMechanics"/>（全局订阅 <c>RuleDealDamage</c>）实现。
+/// </para>
+/// </summary>
+internal static class FellDrain {
+
+    /// <summary>「衰败吸取」专长</summary>
+    internal const string FeatGuid = "c7faef596d9f4f8abf2ef0d1560d6a86";
+
+    /// <summary>占用高两级法术位</summary>
+    private const int SpellLevelCost = 2;
+
+    private const string FeatName = "衰败吸取";
+    private const string FeatDescription =
+        "（超魔）你可以改变一个对敌人造成伤害的法术：在造成伤害的同时，给目标一个负向等级。\n"
+        + "如果目标身上所有负向等级的总数超过它的生命骰，它会立即死亡。\n"
+        + "若目标存活，负向等级会在 min(15, 你的施法者等级) 小时后消失，不需要强韧豁免。\n"
+        + "衰败吸取的法术占用高两级的法术位。";
+
+    internal static void Configure() {
+        var icon = BlueprintTool.Get<BlueprintFeature>(FeatureRefs.HeightenSpellFeat.ToString());
+
+        // 1) 注册自定义超魔
+        CustomMetamagicFramework.Register(
+            CustomMetamagicFramework.FellDrain,
+            FeatName,
+            icon == null ? null : icon.Icon,
+            SpellLevelCost);
+
+        // 2) 专长：标准超魔专长形态
+        FeatureConfigurator.New("FellDrain", FeatGuid)
+            .SetDisplayName(LocalizationTool.CreateString("FellDrain.Name", FeatName))
+            .SetDescription(LocalizationTool.CreateString("FellDrain.Description", FeatDescription))
+            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIsClassFeature()
+            .AddComponent(new AddMetamagicFeat {
+                name = "$FellDrain$Metamagic",
+                Metamagic = CustomMetamagicFramework.FellDrain,
+            })
+            .Configure();
+
+        // 3) 加入专长池
+        var feat = BlueprintTool.Get<BlueprintFeature>(FeatGuid);
+        if (feat != null) {
+            try {
+                FeatPools.AddToBasicFeats(feat);
+            } catch (System.Exception e) {
+                Main.Log?.Error("[衰败吸取] 加入专长池失败: " + e.Message);
+            }
+        }
+
+        // 4) 订阅伤害事件
+        EventBus.Subscribe(new FellDrainMechanics());
+
+        Main.Log?.Log("[衰败吸取] 已注册：+2 环自定义超魔");
+    }
+}
