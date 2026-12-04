@@ -206,9 +206,13 @@ internal static class Soulbow {
                 return null;
             }
             var bytes = File.ReadAllBytes(path);
-            var texture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            // 先建 2×2 的临时纹理，LoadImage 会按 PNG 实际尺寸重建，
+            // 这样 64×64 / 512×512 / 1024×1024 都能直接用。
+            var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             ImageConversion.LoadImage(texture, bytes);
-            return Sprite.Create(texture, new Rect(0f, 0f, 64f, 64f), new Vector2(0f, 0f));
+            return Sprite.Create(texture,
+                new Rect(0f, 0f, texture.width, texture.height),
+                new Vector2(0f, 0f));
         } catch (Exception e) {
             Main.Log?.Log($"[魂之弓] 读取图标 {fileName} 失败：{e.Message}");
             return null;
