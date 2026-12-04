@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using BlueprintCore.Actions.Builder;
 using BlueprintCore.Actions.Builder.MiscEx;
 using BlueprintCore.Blueprints.Configurators;
@@ -9,6 +10,7 @@ using BlueprintCore.Utils;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Items;
 using Kingmaker.Blueprints.Loot;
+using Kingmaker.DialogSystem.Blueprints;
 using Kingmaker.Designers.EventConditionActionSystem.Evaluators;
 
 namespace Qqyx3RExpansion;
@@ -85,6 +87,33 @@ internal static class LegendaryPlacesShop {
         }
 
         Main.Log?.Log("[传说地点] 已创建独立商店，并挂到希拉的对话（离开世界之伤）");
+    }
+
+    /// <summary>诊断：确认延迟配置真的给希拉挂上了 AddSharedVendor。</summary>
+    internal static void Verify() {
+        try {
+            var seelah = BlueprintTool.Get<BlueprintUnit>("54be53f0b35bf3c4592a97ae335fe765");
+            if (seelah == null) {
+                Main.Log?.Error("[传说地点] 诊断：找不到希拉蓝图");
+                return;
+            }
+
+            var vendor = (seelah.ComponentsArray ?? new BlueprintComponent[0])
+                .OfType<Kingmaker.UnitLogic.FactLogic.AddSharedVendor>()
+                .FirstOrDefault();
+
+            if (vendor == null) {
+                Main.Log?.Error("[传说地点] 诊断：希拉身上没有 AddSharedVendor 组件！");
+            } else {
+                Main.Log?.Log("[传说地点] 诊断：希拉有 AddSharedVendor，表 = "
+                    + (vendor.Table == null ? "null" : vendor.Table.name));
+            }
+
+            var dialogues = BlueprintTool.Get<BlueprintDialog>("ed7b39d0716d25c439f2b93c409da883");
+            Main.Log?.Log("[传说地点] 诊断：希拉主对话 = " + (dialogues == null ? "null" : dialogues.name));
+        } catch (Exception e) {
+            Main.Log?.Error("[传说地点] 诊断异常: " + e);
+        }
     }
 
     /// <summary>往「传说地点」商店里加商品（库存固定）。</summary>
