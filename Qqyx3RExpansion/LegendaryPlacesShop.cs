@@ -21,7 +21,7 @@ namespace Qqyx3RExpansion;
 /// 写法参考 DragonChanges 的 <c>AneviaVendor</c>：
 /// <list type="number">
 /// <item>新建一张独立的 <c>BlueprintSharedVendorTable</c>（不挂在任何原版商人表上）；</item>
-/// <item>用自定义 <c>AddLegendaryPlacesVendor</c> 挂到 Seelah 的 unit 上（不用原版 AddSharedVendor，避免 DisallowMultipleComponent 冲突）；</item>
+/// <item>用原版 <c>AddSharedVendor</c> 挂到 Seelah 的 unit 上（希拉没有别的 mod 占用 vendor）；</item>
 /// <item>新建一个 <c>BlueprintAnswer</c>，<c>OnSelect</c> 用
 /// <c>ActionsBuilderMiscEx.StartTrade(...)</c> —— 这是 BlueprintCore 里「打开商店窗口」的 action；</item>
 /// <item>把该答案塞进 Anevia 两张已有的 <c>BlueprintAnswersList</c>：
@@ -63,12 +63,9 @@ internal static class LegendaryPlacesShop {
         foreach (var unit in new[] {
             UnitRefs.Seelah_Companion,
         }) {
-            // 不用原版 AddSharedVendor（DisallowMultipleComponent，会和 DragonChanges 冲突）
+            // 希拉没有别的 mod 占用 vendor，直接用原版 AddSharedVendor（DragonChanges 同款写法）
             UnitConfigurator.For(unit.Reference.Get())
-                .AddComponent(new AddLegendaryPlacesVendor {
-                    name = "$LegendaryPlaces$Vendor",
-                    m_Table = BlueprintTool.GetRef<BlueprintSharedVendorTableReference>(TableGuid),
-                })
+                .AddSharedVendor(table, null, 0)
                 .Configure(false);
         }
 
