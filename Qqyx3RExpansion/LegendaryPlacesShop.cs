@@ -14,14 +14,14 @@ using Kingmaker.Designers.EventConditionActionSystem.Evaluators;
 namespace Qqyx3RExpansion;
 
 /// <summary>
-/// 「传说地点」——挂在安妮维亚（Anevia）身上的独立商店。
+/// 「传说地点」——挂在希拉（Seelah）身上的独立商店。
 ///
 /// <para>
 /// 对话文案：「希望可以离开世界之伤去一些神奇的地方。」选中后直接打开商店。
 /// 写法参考 DragonChanges 的 <c>AneviaVendor</c>：
 /// <list type="number">
 /// <item>新建一张独立的 <c>BlueprintSharedVendorTable</c>（不挂在任何原版商人表上）；</item>
-/// <item>用 <c>UnitConfigurator.AddSharedVendor</c> 把它挂到 Anevia 各章节的 unit 上；</item>
+/// <item>用自定义 <c>AddLegendaryPlacesVendor</c> 挂到 Seelah 的 unit 上（不用原版 AddSharedVendor，避免 DisallowMultipleComponent 冲突）；</item>
 /// <item>新建一个 <c>BlueprintAnswer</c>，<c>OnSelect</c> 用
 /// <c>ActionsBuilderMiscEx.StartTrade(...)</c> —— 这是 BlueprintCore 里「打开商店窗口」的 action；</item>
 /// <item>把该答案塞进 Anevia 两张已有的 <c>BlueprintAnswersList</c>：
@@ -49,10 +49,8 @@ internal static class LegendaryPlacesShop {
 
     // ---------- 原版参照 ----------
 
-    /// <summary>World/Dialogs/NPC_Common/Anevia/AnswersList_0003 —— Anevia 通用对话的答案列表</summary>
-    private const string AneviaAnswersCommonGuid = "33960c7f7af40cd43b7f801a76c87a0b";
-    /// <summary>World/Dialogs/c2_vs/GargoyleAttack/End_Anevia/AnswersList_0003 —— 第二章石像鬼战后的答案列表</summary>
-    private const string AneviaAnswersGargoyleGuid = "3e6231392987747479e12f77e8f44611";
+    /// <summary>World/Dialogs/Companions/CompanionDialogues/Seelah/AnswersList_0003 —— 希拉主对话的答案列表</summary>
+    private const string SeelahAnswersGuid = "417fa384f3250634bb71859fbc913453";
 
     private const string AnswerText = "希望可以离开世界之伤去一些神奇的地方。";
 
@@ -61,11 +59,9 @@ internal static class LegendaryPlacesShop {
         var table = SharedVendorTableConfigurator.New("LegendaryPlacesVendor", TableGuid)
             .Configure(false);
 
-        // 2) 挂到 Anevia 各章节的 unit 上
+        // 2) 挂到希拉（Seelah）身上 —— 队友不会离队，且没有别的 mod 占用她的 vendor 组件
         foreach (var unit in new[] {
-            UnitRefs.AneviaTirabade,
-            UnitRefs.AneviaTirabade_DH,
-            UnitRefs.AneviaTirabade_DrezenCapital,
+            UnitRefs.Seelah_Companion,
         }) {
             // 不用原版 AddSharedVendor（DisallowMultipleComponent，会和 DragonChanges 冲突）
             UnitConfigurator.For(unit.Reference.Get())
@@ -84,14 +80,14 @@ internal static class LegendaryPlacesShop {
                 new DialogFirstSpeaker()))
             .Configure(false);
 
-        // 4) 塞进 Anevia 的两张答案列表
-        foreach (var listGuid in new[] { AneviaAnswersCommonGuid, AneviaAnswersGargoyleGuid }) {
+        // 4) 塞进希拉主对话的答案列表
+        foreach (var listGuid in new[] { SeelahAnswersGuid }) {
             AnswersListConfigurator.For(listGuid)
                 .AddToAnswers(answer)
                 .Configure(false);
         }
 
-        Main.Log?.Log("[传说地点] 已创建独立商店，并挂到安妮维亚的对话（离开世界之伤）");
+        Main.Log?.Log("[传说地点] 已创建独立商店，并挂到希拉的对话（离开世界之伤）");
     }
 
     /// <summary>往「传说地点」商店里加商品（库存固定）。</summary>
