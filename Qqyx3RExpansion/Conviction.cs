@@ -180,8 +180,7 @@ internal static class Conviction {
             .AddToSpellList(ClericSpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(WarpriestSpellListGuid))
             .SetDisplayName(LocalizationTool.CreateString("Conviction.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Conviction.Description", SpellDescription))
-            .OnConfigure(bp => bp.LocalizedDuration = LocalizationTool.CreateString(
-                "Conviction.Duration", "10分钟/等级"))
+            .OnConfigure(bp => { bp.SpellResistance = false; bp.LocalizedDuration = LocalizationTool.CreateString("Conviction.Duration", "10分钟/等级"); })
             .Configure();
     }
 }

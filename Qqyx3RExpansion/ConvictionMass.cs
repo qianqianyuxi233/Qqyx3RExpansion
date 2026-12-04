@@ -129,8 +129,7 @@ internal static class ConvictionMass {
             .AddToSpellList(ClericSpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(WarpriestSpellListGuid))
             .SetDisplayName(LocalizationTool.CreateString("ConvictionMass.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("ConvictionMass.Description", SpellDescription))
-            .OnConfigure(bp => bp.LocalizedDuration = LocalizationTool.CreateString(
-                "ConvictionMass.Duration", "10分钟/等级"))
+            .OnConfigure(bp => { bp.SpellResistance = false; bp.LocalizedDuration = LocalizationTool.CreateString("ConvictionMass.Duration", "10分钟/等级"); })
             .Configure();
     }
 }

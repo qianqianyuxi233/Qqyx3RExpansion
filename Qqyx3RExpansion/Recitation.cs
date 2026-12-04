@@ -219,6 +219,8 @@ internal static class Recitation {
             // 只复制字段：图标（祈祷术）、Range = Personal、ActionType = Standard、
             // 可用超魔、持续时间文案（1 轮/等级）
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(PrayerGuid), c => false)
+            // 增益光环不该过法术抗力（照抄祈祷术会带过来 SR = 可）
+            .OnConfigure(bp => bp.SpellResistance = false)
             // 咒法系（3.5 原文是「咒法系（创造）」，游戏的 SpellComponent 只记学派）
             .AddComponent(new SpellComponent {
                 name = "$Recitation$SpellComponent",

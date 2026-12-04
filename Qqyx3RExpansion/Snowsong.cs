@@ -232,8 +232,12 @@ internal static class Snowsong {
             .SetIcon(BlueprintTool.Get<BlueprintAbility>(IconSourceGuid)?.Icon)
             .SetDisplayName(LocalizationTool.CreateString("Snowsong.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Snowsong.Description", SpellDescription))
-            .OnConfigure(bp => bp.LocalizedDuration = LocalizationTool.CreateString(
-                "Snowsong.Duration", "10分钟/等级"))
+            .OnConfigure(bp => {
+                // 增益光环不该过法术抗力
+                bp.SpellResistance = false;
+                bp.LocalizedDuration = LocalizationTool.CreateString(
+                    "Snowsong.Duration", "10分钟/等级");
+            })
             .Configure();
     }
 }

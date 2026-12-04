@@ -216,7 +216,7 @@ internal static class FreezingGlance {
             })
             .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WizardSpellList.ToString()))
             .OnConfigure(bp => {
-                bp.SpellResistance = true;
+                bp.SpellResistance = false;   // 法术本体是自身增益，不该过 SR
                 bp.LocalizedDuration = LocalizationTool.CreateString("FreezingGlance.Duration", "1轮/等级");
                 bp.LocalizedSavingThrow = LocalizationTool.CreateString("FreezingGlance.SavingThrow", "意志过则无效");
                 bp.AvailableMetamagic = Metamagic.Extend | Metamagic.Heighten | Metamagic.CompletelyNormal;

@@ -180,8 +180,7 @@ internal static class DraconicMight {
             .AddToSpellList(WizardSpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(WizardSpellListGuid))
             .SetDisplayName(LocalizationTool.CreateString("DraconicMight.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("DraconicMight.Description", SpellDescription))
-            .OnConfigure(bp => bp.LocalizedDuration = LocalizationTool.CreateString(
-                "DraconicMight.Duration", "1分钟/等级"))
+            .OnConfigure(bp => { bp.SpellResistance = false; bp.LocalizedDuration = LocalizationTool.CreateString("DraconicMight.Duration", "1分钟/等级"); })
             .Configure();
     }
 }

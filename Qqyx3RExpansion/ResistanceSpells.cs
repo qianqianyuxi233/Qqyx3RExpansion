@@ -198,6 +198,8 @@ internal static class ResistanceSpells {
             .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Name", displayName))
             .SetDescription(LocalizationTool.CreateString(blueprintName + ".Description", description))
             .OnConfigure(bp => {
+                // 增益法术不该过法术抗力
+                bp.SpellResistance = false;
                 // 原版 0 环提升抗力没有可用超魔（AvailableMetamagic = 0），这里给高位版本放开常用超魔
                 bp.AvailableMetamagic = Metamagic.Quicken | Metamagic.Extend
                     | Metamagic.Heighten | Metamagic.CompletelyNormal;

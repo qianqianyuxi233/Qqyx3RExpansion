@@ -198,8 +198,7 @@ internal static class NecroticEmpowerment {
             .AddToSpellList(WizardSpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(WizardSpellListGuid))
             .SetDisplayName(LocalizationTool.CreateString("NecroticEmpowerment.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("NecroticEmpowerment.Description", SpellDescription))
-            .OnConfigure(bp => bp.LocalizedDuration = LocalizationTool.CreateString(
-                "NecroticEmpowerment.Duration", "1轮/等级"))
+            .OnConfigure(bp => { bp.SpellResistance = false; bp.LocalizedDuration = LocalizationTool.CreateString("NecroticEmpowerment.Duration", "1轮/等级"); })
             .Configure();
     }
 }

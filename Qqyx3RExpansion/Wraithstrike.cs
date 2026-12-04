@@ -173,6 +173,8 @@ internal static class Wraithstrike {
             .OnConfigure(bp => {
                 // 迅捷动作（3.5 原文：施法动作 = 迅捷动作）
                 bp.ActionType = UnitCommand.CommandType.Swift;
+                // 增益法术不该过法术抗力
+                bp.SpellResistance = false;
                 // 持续时间文案：次元打击写的是它的奥能说明，这里覆盖成 1 轮
                 bp.LocalizedDuration = LocalizationTool.CreateString(
                     "Wraithstrike.Duration", DurationRounds + "轮");

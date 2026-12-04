@@ -158,8 +158,7 @@ internal static class SirinesGrace {
             .SetDisplayName(LocalizationTool.CreateString("SirinesGrace.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("SirinesGrace.Description", SpellDescription))
             // 持续时间文案：猫之优雅是「1 分钟/等级」，本法术是「1 轮/等级」
-            .OnConfigure(bp => bp.LocalizedDuration = LocalizationTool.CreateString(
-                "SirinesGrace.Duration", "1轮/等级"))
+            .OnConfigure(bp => { bp.SpellResistance = false; bp.LocalizedDuration = LocalizationTool.CreateString("SirinesGrace.Duration", "1轮/等级"); })
             .Configure();
     }
 }

@@ -235,6 +235,8 @@ internal static class LuminousArmor {
             .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Name", displayName))
             .SetDescription(LocalizationTool.CreateString(blueprintName + ".Description", description))
             .OnConfigure(bp => {
+                // 增益法术不该过法术抗力（照抄法师护甲会带过来 SR = 可）
+                bp.SpellResistance = false;
                 // 持续时间文案：原版法师护甲是「1小时/等级」，这里显式写中文
                 bp.LocalizedDuration = LocalizationTool.CreateString(
                     blueprintName + ".Duration", "1小时/等级");
