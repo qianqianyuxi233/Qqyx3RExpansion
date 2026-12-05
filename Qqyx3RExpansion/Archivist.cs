@@ -206,6 +206,9 @@ internal static class Archivist {
         var charClass = ConfigureClass(progression, spellbook);
         RegisterInCharacterCreation(charClass);
         AllowAngelSpellbookMerge();
+
+        // 让博学士 / 地狱骑士持节士能把等级加到卷宗学者法术书（原版只登记了已有职业）
+        ArchivistPrestigeSpellbooks.Configure();
     }
 
     // ---------- 8. 允许与天使道途合书 ----------
@@ -321,7 +324,19 @@ internal static class Archivist {
             } else if (charLevel <= SpellsPerDayByLevel.Length) {
                 counts = SpellsPerDayByLevel[charLevel - 1];
             } else {
-                counts = SpellsPerDayByLevel[SpellsPerDayByLevel.Length - 1];
+                // 21 级以上：卷宗学者本职只有 20 级，但**与天使合书**后
+                //   施法者等级 = 职业等级 + 神话等级（最高 20 + 10 = 30），
+                // 会用到本表的 21 级以上区间。
+                //
+                // 原版牧师 / 先知等可合书职业的法术位表从 21 级起都多出一个
+                // 「10 环 2 个」（见 ClericSpellLevels.jbp），这是游戏解锁 10 环
+                // 的唯一方式：Spellbook.GetMaxSpellLevel() 直接扫描
+                // SpellsPerDay.GetCount(CasterLevel, 10)，表里有值才会得到 10。
+                // 因此这里不能只沿用 20 级的 0~9 环，必须补上 10 环。
+                var max = SpellsPerDayByLevel[SpellsPerDayByLevel.Length - 1];
+                counts = new int[max.Length + 1];
+                Array.Copy(max, counts, max.Length);
+                counts[max.Length] = 2;
             }
             entries.Add(new SpellsLevelEntry { Count = counts });
         }
