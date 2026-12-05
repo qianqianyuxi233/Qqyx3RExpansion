@@ -4,6 +4,7 @@ using BlueprintCore.Utils;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
 using Kingmaker.PubSubSystem;
+using System.Linq;
 using Kingmaker.ElementsSystem;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
@@ -103,6 +104,47 @@ internal static class FellDrain {
         return false;
     }
 
+    /// <summary>
+    /// 照抄 TTT-Base 的 <c>IntensifiedSpell.UpdateSpells</c>：
+    /// 用 <c>SpellTools.GetAllSpells(false)</c> + <c>AbilityAndVariants</c> + <c>AbilityAndStickyTouch</c>
+    /// 展开所有法术与变体，再用 TTT 的 <c>FlattenAllActions</c> 递归找 <c>ContextActionDealDamage</c>，
+    /// 只有确实造成伤害的法术才开放这一位。
+    /// </summary>
+    private static void OpenOnDamageSpells() {
+        int opened = 0;
+        int already = 0;
+        try {
+            foreach (var spell in SpellTools.GetAllSpells(false)
+                .SelectMany(s => BlueprintExtentions.AbilityAndVariants(s))
+                .SelectMany(s => BlueprintExtentions.AbilityAndStickyTouch(s))
+                .ToArray()) {
+                if (spell == null) {
+                    continue;
+                }
+
+                if (MetamagicHelper.HasMetamagic(spell.AvailableMetamagic, FellDrainBit)) {
+                    already++;
+                    continue;
+                }
+
+                bool dealsDamage = BlueprintExtentions.FlattenAllActions(spell)
+                    .OfType<ContextActionDealDamage>()
+                    .Any();
+                if (!dealsDamage) {
+                    continue;
+                }
+
+                spell.AvailableMetamagic |= FellDrainBit;
+                opened++;
+            }
+        } catch (System.Exception e) {
+            Main.Log?.Error("[衰败吸取] 遍历法术失败: " + e.Message);
+        }
+
+        Main.Log?.Log("[衰败吸取] 开放 " + opened + " 个法术（检测到 ContextActionDealDamage）；"
+            + already + " 个原本已有");
+    }
+
     internal static void Configure() {
         // 视觉上沿用「顽强法术」的超魔图标（同一套超魔底板）
         var icon = Metamagic.Persistent.SpellIcon();
@@ -142,7 +184,7 @@ internal static class FellDrain {
         //    我们没有那个条件逐个改，就用 TTT 的 GetAllSpells 遍历：
         //    凡是 AvailableMetamagic 含 Empower 的（即能强效的、有可变数值的伤害法术），
         //    都加上我们的位。
-        // 暂时关闭：遍历修改 AvailableMetamagic 导致原版法术异常，先只注册不改法术。
+        OpenOnDamageSpells();
 
 
 
