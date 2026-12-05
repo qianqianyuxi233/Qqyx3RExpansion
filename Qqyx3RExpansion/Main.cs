@@ -100,7 +100,7 @@ public static class Main {
                 ConfigureSafely("神圣驱魔师", SacredExorcist.Configure);
                 ConfigureSafely("小物品（遗骨圣徽 / 夜枝）", QqyxItems.Configure);
                 ConfigureSafely("新物品（大贤者法衣 / 流浪者草鞋 / 流浪者长袍）", NewItems.Configure);
-                ConfigureSafely("传说地点（安妮维亚商店）", LegendaryPlacesShop.Configure);
+                ConfigureSafely("传说地点（沃尔吉夫商店）", LegendaryPlacesShop.Configure);
                 ConfigureSafely("蛙神寺（传说地点商品）", FrogGodFane.Configure);
                 ConfigureSafely("超魔风暴（传说地点商品）", MetamagicStorm.Configure);
                 ConfigureSafely("云座（传说地点商品）", CloudSeat.Configure);
@@ -115,7 +115,7 @@ public static class Main {
                 // 反魔场暂不实现：区域压制依赖游戏自带 AntimagicFieldEffectBuff（免疫所有法术，过强），
                 // 且召唤物/虚体判定在实测中表现不稳定，先屏蔽。
                 // ConfigureSafely("反魔场", AntimagicField.Configure);
-                ConfigureSafely("衰败吸取", FellDrain.Configure);
+                ConfigureSafely("衰败汲取", FellDrain.Configure);
                 // 冰魅杀手暂时屏蔽：生成敌人蓝图 + 宠物槽的组合行为不可控，等以后重做
                 // ConfigureSafely("冰魅杀手", IceAssassin.Configure);
                 ConfigureSafely("秘火戒指", MysticFireRing.Configure);
@@ -159,6 +159,8 @@ public static class Main {
                 // 两者都必须在所有蓝图加载完成后统一应用一次，所以这里无条件调用；
                 // 队列为空时它是空操作（幂等）。
                 ApplyDelayedBlueprints();
+                // 等全部法术入表，再扫描哪些法术可以选衰败汲取。
+                ConfigureSafely("衰败汲取法术适用性", FellDrain.OpenOnDamageSpells);
 
             } catch (Exception e) {
                 Log.Log(string.Concat("Failed to initialize.", e));

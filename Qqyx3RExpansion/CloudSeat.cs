@@ -15,6 +15,7 @@ using Kingmaker.ElementsSystem;
 using Kingmaker.RuleSystem;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
+using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.Mechanics.Actions;
@@ -34,9 +35,8 @@ namespace Qqyx3RExpansion;
 /// </para>
 /// <list type="number">
 /// <item>消耗品使用后给永久特性「云座之力」（带每日 1 次的资源和能力「云座的洞察」）；</item>
-/// <item>「云座的洞察」是迅捷动作、消耗 1 次资源，使用后挂 1 轮 buff；</item>
-/// <item>buff 存续期间，施放 2 级或更低的**预言系**法术会被
-/// <see cref="CloudSeatActionTypePatch"/> 改成迅捷动作。</item>
+/// <item>「云座的洞察」以自由动作准备效果，持续 1 轮；</item>
+/// <item>下一次被云座加速的 0–2 环预言法术以迅捷动作施放，并消耗效果和每日次数。</item>
 /// </list>
 /// </summary>
 internal static class CloudSeat {
@@ -45,8 +45,8 @@ internal static class CloudSeat {
     private const string FeatureGuid    = "ebd491fedb84472e9d956078dc8e3015";
     private const string ResourceGuid   = "31c8608be39f48a198cc7c5118836d89";
     private const string AbilityGuid    = "1d9dbc2a32c649a08881213d0b0c5552";
-    /// <summary>「云座的洞察」buff —— patch 也要用，internal 供 <see cref="CloudSeatActionTypePatch"/> 读取</summary>
-    internal const string BuffGuid      = "66bbe8aede3f40afafe17062236634df";
+    private const string BuffGuid      = "66bbe8aede3f40afafe17062236634df";
+    internal static BlueprintBuff InsightBuff { get; private set; }
 
     // 消耗品
     private const string ItemGuid     = "973c57e3aef14bd99caef4bfbb0102ba";
@@ -62,26 +62,28 @@ internal static class CloudSeat {
             .SetMaxAmount(ResourceAmountBuilder.New(1))
             .Configure();
 
-        // 2) 「云座的洞察」buff：存续期间，2 级或更低的预言法术无视原本动作
-        BuffConfigurator.New("CloudSeatInsightBuff", BuffGuid)
+        var resource = BlueprintTool.GetRef<BlueprintAbilityResourceReference>(ResourceGuid);
+
+        // 2) 「云座的洞察」buff：在实际以迅捷动作施放符合条件的法术后消耗。
+        InsightBuff = BuffConfigurator.New("CloudSeatInsightBuff", BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("CloudSeat.Buff.Name", "云座的洞察"))
             .SetDescription(LocalizationTool.CreateString("CloudSeat.Buff.Description",
-                "云座托着你离地寸许。\n"
-                + "本轮内你施放的 2 级或更低预言系法术，忽略原本的动作。"))
+                "本轮内，你可以用一个迅捷动作施放一个原本需要标准动作或移动动作的 0–2 环预言系法术。"))
             .SetIcon(icon)
+            .OnConfigure(bp => bp.Stacking = StackingType.Replace)
+            .AddComponent(new CloudSeatChargeOnCast { name = "$CloudSeat$ChargeOnCast", Resource = resource })
             .Configure();
 
-        // 3) 「云座的洞察」能力：迅捷动作 + 消耗 1 次资源
+        // 3) 「云座的洞察」只准备效果，不占用迅捷动作，也不立即消耗资源。
         AbilityConfigurator.New("CloudSeatInsight", AbilityGuid)
             .SetDisplayName(LocalizationTool.CreateString("CloudSeat.Ability.Name", "云座的洞察"))
             .SetDescription(LocalizationTool.CreateString("CloudSeat.Ability.Description",
-                "以一个迅捷动作，你坐上云座、俯瞰万物。\n"
-                + "本轮内你施放的 2 级或更低预言系法术，忽略原本的动作。\n"
-                + "每日一次。"))
+                "本轮内，你可以用一个迅捷动作施放一个原本需要标准动作或移动动作的 0–2 环预言系法术。\n"
+                + "每日可因此加速一次施法。"))
             .SetIcon(icon)
             .SetType(AbilityType.Supernatural)
             .SetRange(AbilityRange.Personal)
-            .SetActionType(UnitCommand.CommandType.Swift)
+            .SetActionType(UnitCommand.CommandType.Free)
             .SetCanTargetSelf(true)
             .AddComponent(new AbilityEffectRunAction {
                 name = "$CloudSeat$ApplyBuff",
@@ -114,9 +116,9 @@ internal static class CloudSeat {
                     },
                 },
             })
-            .AddComponent(new AbilityResourceLogic {
+            .AddComponent(new CloudSeatDeferredResourceLogic {
                 name = "$CloudSeat$Cost",
-                m_RequiredResource = BlueprintTool.GetRef<BlueprintAbilityResourceReference>(ResourceGuid),
+                m_RequiredResource = resource,
                 m_IsSpendResource = true,
                 Amount = 1,
             })

@@ -35,6 +35,8 @@ internal static class StunRay {
 
     /// <summary>灼热射线的射线投射物（8cc159ce…）</summary>
     private const string RayProjectileGuid = "8cc159ce94d29fe46a94b80ce549161f";
+    // 灼热射线使用的原版 RayItem（RangedTouch）；投射物只负责飞行特效。
+    private const string RayItemGuid = "f6ef95b1f7bb52b408a5b345a330ffe8";
 
     private const int SpellLevel = 7;
 
@@ -53,6 +55,10 @@ internal static class StunRay {
             .SetDescription(LocalizationTool.CreateString("StunRay.Buff.Description",
                 "电流窜过你的身体，你无法行动。"))
             .SetIcon(icon)
+            .AddComponent(new SpellDescriptorComponent {
+                name = "$StunRay$StunDescriptor",
+                Descriptor = SpellDescriptor.Stun,
+            })
             .AddComponent(new AddCondition {
                 name = "$StunRay$Stunned",
                 Condition = UnitCondition.Stunned,
@@ -67,6 +73,7 @@ internal static class StunRay {
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Close)
             .SetActionType(UnitCommand.CommandType.Standard)
+            .SetCanTargetPoint(false)
             .SetCanTargetEnemies(true)
             .SetCanTargetFriends(false)
             .SetCanTargetSelf(false)
@@ -85,32 +92,24 @@ internal static class StunRay {
                 },
                 Type = AbilityProjectileType.Simple,
                 NeedAttackRoll = true,
+                m_Weapon = BlueprintTool.GetRef<BlueprintItemWeaponReference>(RayItemGuid),
             })
             .AddComponent(new AbilityEffectRunAction {
                 name = "$StunRay$RunAction",
                 SavingThrowType = Kingmaker.EntitySystem.Stats.SavingThrowType.Fortitude,
                 Actions = new ActionList {
                     Actions = new GameAction[] {
-                        new ContextActionSavingThrow {
-                            name = "$StunRay$Fort",
-                            Type = Kingmaker.EntitySystem.Stats.SavingThrowType.Fortitude,
-                            Actions = new ActionList {
+                        // AbilityEffectRunAction 已发起强韧豁免，这里直接读取结果。
+                        new ContextActionConditionalSaved {
+                            name = "$StunRay$Saved",
+                            Succeed = new ActionList {
                                 Actions = new GameAction[] {
-                                    new ContextActionConditionalSaved {
-                                        name = "$StunRay$Saved",
-                                        // 成功：只震慑 1 轮
-                                        Succeed = new ActionList {
-                                            Actions = new GameAction[] {
-                                                MakeApplyBuff("$StunRay$Stun1", 1, 0),
-                                            },
-                                        },
-                                        // 失败：震慑 1d4+1 轮
-                                        Failed = new ActionList {
-                                            Actions = new GameAction[] {
-                                                MakeApplyBuff("$StunRay$StunD4", 1, 1),
-                                            },
-                                        },
-                                    },
+                                    MakeApplyBuff("$StunRay$Stun1", diceCount: 0, bonus: 1),
+                                },
+                            },
+                            Failed = new ActionList {
+                                Actions = new GameAction[] {
+                                    MakeApplyBuff("$StunRay$StunD4", diceCount: 1, bonus: 1),
                                 },
                             },
                         },
@@ -122,6 +121,7 @@ internal static class StunRay {
             .AddToSpellList(SpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.WitchSpellList.ToString()))
             .OnConfigure(bp => {
                 bp.SpellResistance = true;   // 原文：法术抗力：可
+                bp.EffectOnEnemy = AbilityEffectOnUnit.Harmful;
                 bp.LocalizedDuration = LocalizationTool.CreateString("StunRay.Duration", "1d4+1轮");
                 bp.LocalizedSavingThrow = LocalizationTool.CreateString("StunRay.SavingThrow", "强韧豁免部分生效");
                 bp.AvailableMetamagic = Metamagic.Heighten | Metamagic.CompletelyNormal;

@@ -1,37 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  自定义 ILRepack 合并逻辑。
-
-  存在此文件时，ILRepack.Lib.MSBuild.Task 包自带的默认 ILRepack / CleanReferenceCopyLocalPaths
-  target 会因条件 !Exists('$(ILRepackTargetsFile)') 而不执行，仅保留 <ILRepack> 任务的注册。
-
-  注意：target 名故意不叫 ILRepack —— 包在 Import 本文件之后还会定义一个同名的 ILRepack target，
-  MSBuild 中同名 target 以后定义者为准，若同名会导致本文件被静默覆盖、合并完全不发生。
-
-  作用：把 BlueprintCore.dll 合并进 MyWrathMod.dll，使最终产物只有一个 dll，
-  避免与其他同样携带 BlueprintCore 的 mod 发生版本冲突。
+  包会导入本文件并注册 ILRepack 任务；存在本文件时，包自带的 ILRepack / CleanReferenceCopyLocalPaths 不会执行。
+  自定义目标不要命名为 ILRepack，因为包仍会在 Import 后定义同名目标并覆盖它。
 -->
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-
   <Target Name="MergeBlueprintCore" AfterTargets="Build" Condition="'$(IsCrossTargetingBuild)' != 'true'">
+    <PropertyGroup>
+      <_UnmergedAssembly>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', '$(TargetFileName)'))</_UnmergedAssembly>
+      <_MergedAssemblyDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'ilrepack'))</_MergedAssemblyDir>
+      <_MergedAssembly>$(_MergedAssemblyDir)\$(TargetFileName)</_MergedAssembly>
+      <MergedBlueprintCorePdb>$(_MergedAssemblyDir)\$(TargetName).pdb</MergedBlueprintCorePdb>
+    </PropertyGroup>
     <ItemGroup>
-      <!-- 第一项必须是主程序集 -->
-      <InputAssemblies Include="$(OutputPath)$(AssemblyName).dll" />
-      <InputAssemblies Include="$(OutputPath)BlueprintCore.dll" />
+      <!-- 每次都从编译器输出取主程序集，避免增量构建把上次已合并的 DLL 重新当作输入。 -->
+      <_ModMergeInput Include="$(_UnmergedAssembly)" />
+      <_ModMergeInput Include="$(TargetDir)BlueprintCore.dll" />
     </ItemGroup>
-
-    <Error Condition="!Exists('$(OutputPath)BlueprintCore.dll')" Text="找不到 $(OutputPath)BlueprintCore.dll，无法合并 BlueprintCore。" />
-
-    <Message Text="Merging: @(InputAssemblies) -> $(OutputPath)$(AssemblyName).dll" Importance="High" />
-
-    <ILRepack
-      Parallel="true"
-      Internalize="true"
-      InternalizeExclude="$(AssemblyName)"
-      InputAssemblies="@(InputAssemblies)"
-      TargetKind="Dll"
-      LibraryPath="$(OutputPath)"
-      OutputFile="$(OutputPath)$(AssemblyName).dll" />
+    <Error Condition="!Exists('$(_UnmergedAssembly)')" Text="找不到编译输出：$(_UnmergedAssembly)。" />
+    <Error Condition="!Exists('$(TargetDir)BlueprintCore.dll')" Text="找不到 $(TargetDir)BlueprintCore.dll，无法合并 BlueprintCore。" />
+    <MakeDir Directories="$(_MergedAssemblyDir)" />
+    <Delete Files="$(MergedBlueprintCorePdb)" Condition="Exists('$(MergedBlueprintCorePdb)')" />
+    <Message Text="Merging: @(_ModMergeInput) -&gt; $(_MergedAssembly)" Importance="High" />
+    <ILRepack Parallel="true" DebugInfo="true" Internalize="true" InternalizeExclude="$(AssemblyName)"
+              InputAssemblies="@(_ModMergeInput)" TargetKind="Dll" LibraryPath="$(TargetDir)" OutputFile="$(_MergedAssembly)" />
+    <Copy SourceFiles="$(_MergedAssembly)" DestinationFiles="$(TargetPath)" />
+    <Copy SourceFiles="$(MergedBlueprintCorePdb)" DestinationFiles="$(TargetDir)$(TargetName).pdb" Condition="Exists('$(MergedBlueprintCorePdb)')" />
+    <Delete Files="$(TargetDir)$(TargetName).pdb" Condition="!Exists('$(MergedBlueprintCorePdb)')" />
+    <ItemGroup>
+      <FileWrites Include="$(_MergedAssembly);$(MergedBlueprintCorePdb)" />
+    </ItemGroup>
   </Target>
-
 </Project>

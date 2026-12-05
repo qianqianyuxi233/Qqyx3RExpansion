@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using BlueprintCore.Blueprints.CustomConfigurators.UnitLogic.Abilities;
 using BlueprintCore.Blueprints.CustomConfigurators.UnitLogic.Buffs;
 using BlueprintCore.Blueprints.References;
@@ -8,7 +7,6 @@ using Kingmaker.Blueprints.Classes.Spells;
 using Kingmaker.Designers.Mechanics.Buffs;
 using Kingmaker.ElementsSystem;
 using Kingmaker.Enums;
-using Kingmaker.RuleSystem;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components;
@@ -16,8 +14,7 @@ using Kingmaker.UnitLogic.Buffs.Blueprints;
 using Kingmaker.UnitLogic.Buffs.Components;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.FactLogic;
-using Kingmaker.UnitLogic.Mechanics;
-using Kingmaker.UnitLogic.Mechanics.Actions;
+using Kingmaker.UnitLogic.Mechanics.Components;
 
 namespace Qqyx3RExpansion;
 
@@ -38,10 +35,10 @@ namespace Qqyx3RExpansion;
 /// <para>
 /// 实现：三个 buff（Huge / Gargantuan / Colossal），
 /// 档案各自挂 <c>ChangeUnitSize</c> + 属性加值 + 天生防御；
-/// 法术用 <see cref="ContextActionGiantSize"/> 按施法者等级选一个挂上。
+/// 法术按施法者等级选一个，用原版法术动作挂上。
 /// </para>
 /// </summary>
-internal static class GiantSize {
+internal static partial class GiantSize {
 
     private const string SpellGuid = "e880635150524ab3a79917b8364307b4";
     private const string HugeBuffGuid = "2f29ee19d59d4e07b560e30425bb0016";
@@ -60,11 +57,11 @@ internal static class GiantSize {
         var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.EnlargePerson.ToString());
 
         // 1) 三个体型 buff
-        ConfigureBuff("GiantSizeHuge", "巨兽术（超大型）", HugeBuffGuid, Size.Huge,
+        var huge = ConfigureBuff("GiantSizeHuge", "巨兽术（超大型）", HugeBuffGuid, Size.Huge,
             strength: 16, con: 4, naturalArmor: 3, icon);
-        ConfigureBuff("GiantSizeGargantuan", "巨兽术（巨型）", GargantuanBuffGuid, Size.Gargantuan,
+        var gargantuan = ConfigureBuff("GiantSizeGargantuan", "巨兽术（巨型）", GargantuanBuffGuid, Size.Gargantuan,
             strength: 24, con: 4, naturalArmor: 7, icon);
-        ConfigureBuff("GiantSizeColossal", "巨兽术（超巨型）", ColossalBuffGuid, Size.Colossal,
+        var colossal = ConfigureBuff("GiantSizeColossal", "巨兽术（超巨型）", ColossalBuffGuid, Size.Colossal,
             strength: 32, con: 12, naturalArmor: 12, icon);
 
         // 2) 法术
@@ -82,17 +79,19 @@ internal static class GiantSize {
                 name = "$GiantSize$SpellComponent",
                 School = SpellSchool.Transmutation,
             })
+            .AddComponent(new ContextRankConfig {
+                name = "$GiantSize$CasterLevel",
+                m_Type = AbilityRankType.Default,
+                m_BaseValueType = ContextRankBaseValueType.CasterLevel,
+                m_Progression = ContextRankProgression.AsIs,
+            })
             .AddComponent(new AbilityEffectRunAction {
                 name = "$GiantSize$RunAction",
                 SavingThrowType = Kingmaker.EntitySystem.Stats.SavingThrowType.Unknown,
                 Actions = new ActionList {
                     Actions = new GameAction[] {
-                        new ContextActionGiantSize {
-                            name = "$GiantSize$Pick",
-                            m_Huge = BlueprintTool.GetRef<BlueprintBuffReference>(HugeBuffGuid),
-                            m_Gargantuan = BlueprintTool.GetRef<BlueprintBuffReference>(GargantuanBuffGuid),
-                            m_Colossal = BlueprintTool.GetRef<BlueprintBuffReference>(ColossalBuffGuid),
-                        },
+                        AtCasterLevel(19, ApplySizeBuff(colossal),
+                            AtCasterLevel(16, ApplySizeBuff(gargantuan), ApplySizeBuff(huge))),
                     },
                 },
             })
@@ -110,9 +109,9 @@ internal static class GiantSize {
         Main.Log?.Log("[巨兽术] 已注册：法师 7 环");
     }
 
-    private static void ConfigureBuff(string key, string name, string guid, Size size,
+    private static BlueprintBuff ConfigureBuff(string key, string name, string guid, Size size,
             int strength, int con, int naturalArmor, BlueprintAbility icon) {
-        BuffConfigurator.New(key, guid)
+        return BuffConfigurator.New(key, guid)
             .SetDisplayName(LocalizationTool.CreateString(key + ".Name", name))
             .SetDescription(LocalizationTool.CreateString(key + ".Description",
                 "你的体型变为" + name.Replace("巨兽术（", "").Replace("）", "")
@@ -121,6 +120,8 @@ internal static class GiantSize {
             .SetIcon(icon == null ? null : icon.Icon)
             .AddComponent(new ChangeUnitSize {
                 name = "$GiantSize$Size",
+                // Giant Size 设为绝对体型，不像动物异变术那样在原体型上加减。
+                m_Type = ChangeUnitSize.ChangeType.Value,
                 Size = size,
             })
             .AddComponent(new AddGenericStatBonus {

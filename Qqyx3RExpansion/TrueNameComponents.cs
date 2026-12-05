@@ -17,8 +17,7 @@ namespace Qqyx3RExpansion;
 /// </para>
 ///
 /// <para>
-/// 施法属性从 <c>evt.ReplaceStat</c> 取（法师智力、术士魅力、牧师感知……各自不同），
-/// 所以不需要硬编码任何一个属性。
+/// 施法属性遵循原版规则：优先使用显式覆盖，否则读取法术书的施法属性。
 /// </para>
 /// </summary>
 [TypeId("941fab2fb2ec4b8c81ebde7e29176cd9")]
@@ -29,20 +28,30 @@ public class TrueNameBonus : UnitFactComponentDelegate, IInitiatorRulebookHandle
 
     public void OnEventDidTrigger(RuleCalculateAbilityParams evt) {
         var caster = evt.Initiator;
-        if (caster == null || evt.ReplaceStat == null) {
+        var spell = evt.Spell;
+        if (caster == null || spell?.IsSpell != true || evt.Result == null) {
             return;
         }
 
-        var stat = caster.Stats.GetStat<ModifiableValueAttributeStat>(evt.ReplaceStat.Value);
-        if (stat == null) {
-            return;
+        int bonus;
+        if (evt.ReplaceStatBonusModifier is int replacement) {
+            bonus = replacement;
+        } else {
+            var stat = evt.ReplaceStat ?? evt.Spellbook?.Blueprint.CastingAttribute ?? StatType.Charisma;
+            if (evt.ReplaceStat.HasValue && caster.State.Features.DomainsByIntelligenceFeature && spell.IsDomainAbility) {
+                stat = StatType.Intelligence;
+            }
+            bonus = stat == StatType.BaseAttackBonus
+                ? caster.Stats.BaseAttackBonus
+                : (caster.Stats.GetStat<ModifiableValueAttributeStat>(stat) ?? caster.Stats.Charisma).Bonus;
         }
-        int bonus = stat.Bonus;
         if (bonus <= 0) {
             return;
         }
 
-        evt.Result.DC += bonus;
+        if (!evt.IgnoreDCBonuses) {
+            evt.Result.DC += bonus;
+        }
         evt.Result.CasterLevel += bonus;
     }
 }

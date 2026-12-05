@@ -36,8 +36,9 @@ internal static class LucentLance {
     private const string BlindBuffGuid = "c3521eac0e574f188d6951c99c544e14";
     private const string DazzleBuffGuid = "8a6301a48b2a4d3a937ffae13a0569e1";
 
-    /// <summary>灼热射线的射线投射物（8cc159ce…）</summary>
+    // 原版灼热射线：投射物控制表现，射线虚拟武器负责远程接触攻击检定。
     private const string RayProjectileGuid = "8cc159ce94d29fe46a94b80ce549161f";
+    private const string RayWeaponGuid = "f6ef95b1f7bb52b408a5b345a330ffe8";
 
     private const int ClericLevel = 6;
     private const int ArcaneLevel = 5;
@@ -82,6 +83,7 @@ internal static class LucentLance {
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Close)
             .SetActionType(UnitCommand.CommandType.Standard)
+            .SetCanTargetPoint(false)
             .SetCanTargetEnemies(true)
             .SetCanTargetFriends(false)
             .SetCanTargetSelf(false)
@@ -96,14 +98,21 @@ internal static class LucentLance {
                 },
                 Type = AbilityProjectileType.Simple,
                 NeedAttackRoll = true,
+                m_Weapon = BlueprintTool.GetRef<BlueprintItemWeaponReference>(RayWeaponGuid),
             })
             .AddComponent(new ContextRankConfig {
-                name = "$LucentLance$Rank",
+                name = "$LucentLance$DamageRank",
+                m_Type = AbilityRankType.DamageDice,
+                m_BaseValueType = ContextRankBaseValueType.CasterLevel,
+                m_Progression = ContextRankProgression.AsIs,
+                m_UseMax = true,
+                m_Max = 15,
+            })
+            .AddComponent(new ContextRankConfig {
+                name = "$LucentLance$DurationRank",
                 m_Type = AbilityRankType.Default,
                 m_BaseValueType = ContextRankBaseValueType.CasterLevel,
                 m_Progression = ContextRankProgression.AsIs,
-                m_Min = 1,
-                m_Max = 15,
             })
             .AddComponent(new AbilityEffectRunAction {
                 name = "$LucentLance$RunAction",
@@ -121,7 +130,7 @@ internal static class LucentLance {
                                 DiceType = DiceType.D6,
                                 DiceCountValue = new ContextValue {
                                     ValueType = ContextValueType.Rank,
-                                    ValueRank = AbilityRankType.Default,
+                                    ValueRank = AbilityRankType.DamageDice,
                                 },
                                 BonusValue = new ContextValue {
                                     ValueType = ContextValueType.Simple,
@@ -195,6 +204,7 @@ internal static class LucentLance {
             .AddToSpellList(ArcaneLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(SpellListRefs.AlchemistSpellList.ToString()))
             .OnConfigure(bp => {
                 bp.SpellResistance = true;   // 原文：法术抗力：有
+                bp.EffectOnEnemy = AbilityEffectOnUnit.Harmful;
                 bp.LocalizedDuration = LocalizationTool.CreateString("LucentLance.Duration", "立即");
                 bp.LocalizedSavingThrow = LocalizationTool.CreateString("LucentLance.SavingThrow", "无");
                 bp.AvailableMetamagic = Metamagic.Heighten | Metamagic.CompletelyNormal;
