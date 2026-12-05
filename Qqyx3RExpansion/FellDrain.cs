@@ -142,24 +142,41 @@ internal static class FellDrain {
         //    我们没有那个条件逐个改，就用 TTT 的 GetAllSpells 遍历：
         //    凡是 AvailableMetamagic 含 Empower 的（即能强效的、有可变数值的伤害法术），
         //    都加上我们的位。
-        int opened = 0;
+        int byDamage = 0;
+        int byEmpowerOnly = 0;
+        int alreadyHad = 0;
         try {
             foreach (var spell in SpellTools.GetAllSpells()) {
                 if (spell == null) {
                     continue;
                 }
-                // 「能强效」只是近似；真正准确的是看法术的 action 里有没有造成伤害的动作。
-                // 两个条件取「或」：能强效的、或者组件里确实有伤害行动的。
-                if ((spell.AvailableMetamagic & Metamagic.Empower) == 0 && !SpellDealsDamage(spell)) {
+
+                bool dealsDamage = SpellDealsDamage(spell);
+                bool canEmpower = (spell.AvailableMetamagic & Metamagic.Empower) != 0;
+                if (!dealsDamage && !canEmpower) {
                     continue;
                 }
+
+                if ((spell.AvailableMetamagic & FellDrainBit) != 0) {
+                    alreadyHad++;
+                    continue;
+                }
+
                 spell.AvailableMetamagic |= FellDrainBit;
-                opened++;
+                if (dealsDamage) {
+                    byDamage++;
+                } else {
+                    byEmpowerOnly++;
+                }
             }
         } catch (System.Exception e) {
             Main.Log?.Error("[衰败吸取] 遍历法术失败: " + e.Message);
         }
-        Main.Log?.Log("[衰败吸取] 已对 " + opened + " 个可强效法术开放");
+
+        Main.Log?.Log("[衰败吸取] 开放 " + (byDamage + byEmpowerOnly) + " 个法术："
+            + byDamage + " 个检测到伤害行动（ContextActionDealDamage），"
+            + byEmpowerOnly + " 个仅靠「能强效」兜底"
+            + (alreadyHad > 0 ? "；" + alreadyHad + " 个原本已有该位（重复配置）" : ""));
 
         Main.Log?.Log("[衰败吸取] 已通过 TTT 注册：+2 环自定义超魔");
     }
