@@ -112,7 +112,9 @@ public static class Main {
                 ConfigureSafely("光之矛", LucentLance.Configure);
                 ConfigureSafely("震慑射线", StunRay.Configure);
                 ConfigureSafely("真名", TrueName.Configure);
-                ConfigureSafely("反魔场", AntimagicField.Configure);
+                // 反魔场暂不实现：区域压制依赖游戏自带 AntimagicFieldEffectBuff（免疫所有法术，过强），
+                // 且召唤物/虚体判定在实测中表现不稳定，先屏蔽。
+                // ConfigureSafely("反魔场", AntimagicField.Configure);
                 ConfigureSafely("衰败吸取", FellDrain.Configure);
                 // 冰魅杀手暂时屏蔽：生成敌人蓝图 + 宠物槽的组合行为不可控，等以后重做
                 // ConfigureSafely("冰魅杀手", IceAssassin.Configure);

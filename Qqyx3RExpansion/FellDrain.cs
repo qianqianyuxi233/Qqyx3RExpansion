@@ -7,6 +7,7 @@ using Kingmaker.PubSubSystem;
 using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Abilities;
 using TabletopTweaks.Core.MechanicsChanges;
+using TabletopTweaks.Core.Utilities;
 using TabletopTweaks.Core.ModLogic;
 
 namespace Qqyx3RExpansion;
@@ -95,6 +96,28 @@ internal static class FellDrain {
         } catch (System.Exception e) {
             Main.Log?.Error("[衰败吸取] 加入专长池失败: " + e.Message);
         }
+
+        // 4) 给「能造成伤害」的法术开放这一位。
+        //    原版超魔（强效 / 极效）是在每个法术蓝图里手写 AvailableMetamagic 的，
+        //    我们没有那个条件逐个改，就用 TTT 的 GetAllSpells 遍历：
+        //    凡是 AvailableMetamagic 含 Empower 的（即能强效的、有可变数值的伤害法术），
+        //    都加上我们的位。
+        int opened = 0;
+        try {
+            foreach (var spell in SpellTools.GetAllSpells()) {
+                if (spell == null) {
+                    continue;
+                }
+                if ((spell.AvailableMetamagic & Metamagic.Empower) == 0) {
+                    continue;
+                }
+                spell.AvailableMetamagic |= FellDrainBit;
+                opened++;
+            }
+        } catch (System.Exception e) {
+            Main.Log?.Error("[衰败吸取] 遍历法术失败: " + e.Message);
+        }
+        Main.Log?.Log("[衰败吸取] 已对 " + opened + " 个可强效法术开放");
 
         Main.Log?.Log("[衰败吸取] 已通过 TTT 注册：+2 环自定义超魔");
     }
