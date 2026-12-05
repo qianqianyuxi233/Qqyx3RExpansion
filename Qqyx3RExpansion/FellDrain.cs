@@ -4,7 +4,11 @@ using BlueprintCore.Utils;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
 using Kingmaker.PubSubSystem;
+using Kingmaker.ElementsSystem;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.UnitLogic.FactLogic;
+using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.UnitLogic.Abilities;
 using TabletopTweaks.Core.MechanicsChanges;
 using TabletopTweaks.Core.Utilities;
@@ -63,6 +67,42 @@ internal static class FellDrain {
         }
     }
 
+    /// <summary>递归检查法术的 action 里有没有造成伤害的动作（含豁免分支里的）。</summary>
+    private static bool SpellDealsDamage(BlueprintAbility spell) {
+        if (spell == null || spell.ComponentsArray == null) {
+            return false;
+        }
+
+        foreach (var component in spell.ComponentsArray) {
+            if (component is AbilityEffectRunAction runAction && HasDamageAction(runAction.Actions)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool HasDamageAction(ActionList list) {
+        if (list == null || list.Actions == null) {
+            return false;
+        }
+
+        foreach (var action in list.Actions) {
+            if (action is ContextActionDealDamage) {
+                return true;
+            }
+            if (action is ContextActionSavingThrow savingThrow && HasDamageAction(savingThrow.Actions)) {
+                return true;
+            }
+            if (action is ContextActionConditionalSaved saved
+                && (HasDamageAction(saved.Succeed) || HasDamageAction(saved.Failed))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     internal static void Configure() {
         // 视觉上沿用「顽强法术」的超魔图标（同一套超魔底板）
         var icon = Metamagic.Persistent.SpellIcon();
@@ -108,7 +148,9 @@ internal static class FellDrain {
                 if (spell == null) {
                     continue;
                 }
-                if ((spell.AvailableMetamagic & Metamagic.Empower) == 0) {
+                // 「能强效」只是近似；真正准确的是看法术的 action 里有没有造成伤害的动作。
+                // 两个条件取「或」：能强效的、或者组件里确实有伤害行动的。
+                if ((spell.AvailableMetamagic & Metamagic.Empower) == 0 && !SpellDealsDamage(spell)) {
                     continue;
                 }
                 spell.AvailableMetamagic |= FellDrainBit;
