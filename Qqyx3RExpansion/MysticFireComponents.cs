@@ -48,9 +48,12 @@ public class MysticFireExtraDamage : UnitFactComponentDelegate,
         if (ability == null || ability.Blueprint == null) return;
         if (!ability.SpellDescriptor.HasFlag(Descriptor)) return;
 
-        var dice = new DiceFormula(DiceCount, Dice);
         foreach (BaseDamage damage in evt.DamageBundle) {
-            damage.Dice.Modify(dice, base.Fact);
+            var original = damage.Dice.ModifiedValue;
+            // Preserve incompatible dice rather than replacing the original damage.
+            // Mixed dice require a separate damage packet (follow-up validation).
+            if (original.Dice != Dice || original.Rolls <= 0) continue;
+            damage.Dice.Modify(new DiceFormula(original.Rolls + DiceCount, original.Dice), base.Fact);
         }
     }
 
