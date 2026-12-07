@@ -105,7 +105,6 @@ internal static class MysticFireRing {
             .AddComponent(new MysticFireExtraDamage {
                 name = "$MysticFire$ExtraDamage",
                 DiceCount = ExtraDice,
-                Dice = DiceType.D6,
                 Descriptor = SpellDescriptor.Fire,
             })
             .Configure();
