@@ -205,11 +205,22 @@ public sealed class PsionL2AttackEffect : ContextAction {
                     area: true);
                 break;
             case PsionL2Attack.EgoWhip:
-                if (Context.SavingThrow == null) return;
-                var roll = Context.TriggerRule(new RuleRollDice(caster, new DiceFormula(plan.Effect.DamageDice, DiceType.D4)));
-                bool passed = Context.SavingThrow.IsPassed;
-                int amount = passed ? Math.Max(1, roll.Result / 2) : roll.Result;
-                Context.TriggerRule(new RuleDealStatDamage(caster, target, StatType.Charisma, DiceFormula.Zero, amount));
+                if (Context.SavingThrow is not { } egoSave) return;
+                bool passed = egoSave.IsPassed;
+                var roll = Context.TriggerRule(new RuleRollDice(caster,
+                    new DiceFormula(Math.Max(1, plan.Effect.DamageDice), DiceType.D4)));
+                int rolled = roll.Result;
+                int amount = EgoWhipAmount(rolled, passed);
+                // Resolve the save once. Pass a positive deterministic base roll, plus
+                // the remainder, instead of putting all damage on an empty dice formula.
+                // The native rule still decides immunity and whether the target can be hit.
+                var damage = Context.TriggerRule(new RuleDealStatDamage(caster, target,
+                    StatType.Charisma, DiceFormula.One, amount - 1));
+                if (damage.Result == 0)
+                    Main.Log?.Log($"[Psionics] Ego Whip: target={target.Blueprint?.name}, roll={rolled}, " +
+                        $"willSaved={passed}, requested={amount}, actual={damage.Result}, immune={damage.Immune}, " +
+                        $"statEnabled={damage.Stat?.Enabled}, targetInCombat={target.IsInCombat}, " +
+                        $"nativeHalf={damage.HalfBecauseSavingThrow}, nativeMinStat={damage.MinStatScoreAfterDamage}.");
                 if (!passed) new PsionL2AttackApplyStatus { Buff = PsionL2Attack.EgoDaze }.RunAction();
                 break;
             case PsionL2Attack.EnergyStun:
@@ -234,6 +245,8 @@ public sealed class PsionL2AttackEffect : ContextAction {
                 break;
         }
     }
+
+    internal static int EgoWhipAmount(int rolled, bool saved) => Math.Max(1, saved ? rolled / 2 : rolled);
 
     private static void Damage(int dice, DiceType face, int bonus, DamageTypeDescription damage, bool halve = false,
         bool area = false) => new ContextActionDealDamage {
