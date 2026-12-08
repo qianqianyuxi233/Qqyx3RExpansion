@@ -49,6 +49,8 @@ internal static class PsionL1Astral {
     private const string ConstructClass = "fd66bdea5c33e5f458e929022322e6bf";
     private const string SmallModel = "a940662426e68524680bc06e1794fa8d";
     private const string MediumModel = "11d8e4b048acc0e4c8e42e76b8ab869d";
+    private const string StoneGolemPortrait = "2a1e6b8c31e245f7899825149ce4d113";
+    private const string IronGolemPortrait = "7e857957320643acb335df05c2c75692";
     private const string SmallSlamBase = "f217709b11a0f8b439e5d658842e587c";
     private const string MediumSlamBase = "bbdf5d550dc406640a77c5d2a05244ca";
     private const string SmallSlam = "d9c69a664a5d4cc79985e6b64de28f5f";
@@ -270,6 +272,10 @@ internal static class PsionL1Astral {
         unit.Prefab = art.Prefab;
         unit.Visual = art.Visual;
         unit.Gender = art.Gender;
+        // PortraitSafe dereferences the reference before taking its placeholder fallback.
+        unit.PortraitSafe = BlueprintTool.GetRef<BlueprintPortraitReference>(
+            tier >= 5 ? IronGolemPortrait : StoneGolemPortrait).Get()
+            ?? Kingmaker.Blueprints.Root.BlueprintRoot.Instance.UIRoot.MalePlaceholderPortrait;
         unit.m_Type = art.m_Type;
         unit.Faction = art.Faction;
         unit.FactionOverrides = new FactionOverrides();
@@ -296,10 +302,12 @@ internal static class PsionL1Astral {
         };
         int sizeModifier = tier == 1 ? 1 : -t.SizePenalty;
         int attackOffset = t.Attack - t.BAB - (t.Str - 10) / 2 - sizeModifier;
+        // MainUnitFact saves runtime components by their source names, not by type.
+        // Assign distinct, stable names before the first summon initializes its facts.
         unit.ComponentsArray = new BlueprintComponent[] {
-            new AddClassLevels { CharacterClass = BlueprintTool.Get<BlueprintCharacterClass>(ConstructClass), Levels = t.HitDice },
-            new AddStatBonus { Stat = StatType.AC, Descriptor = ModifierDescriptor.NaturalArmor, Value = t.NaturalAC },
-            new AddStatBonus { Stat = StatType.AdditionalAttackBonus, Descriptor = ModifierDescriptor.UntypedStackable, Value = attackOffset },
+            new AddClassLevels { name = "QqyxAstralHitDice", CharacterClass = BlueprintTool.Get<BlueprintCharacterClass>(ConstructClass), Levels = t.HitDice },
+            new AddStatBonus { name = "QqyxAstralNaturalArmor", Stat = StatType.AC, Descriptor = ModifierDescriptor.NaturalArmor, Value = t.NaturalAC },
+            new AddStatBonus { name = "QqyxAstralAttackOffset", Stat = StatType.AdditionalAttackBonus, Descriptor = ModifierDescriptor.UntypedStackable, Value = attackOffset },
         };
         unit.OnEnable();
     }
