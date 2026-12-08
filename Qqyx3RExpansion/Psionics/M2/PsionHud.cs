@@ -23,7 +23,7 @@ internal sealed partial class PsionHud : MonoBehaviour {
     private static PsionHud instance;
     private InGamePCView view;
 
-    private TooltipTemplateAbility requestedDetail;
+    private object requestedDetail;
     private TooltipContextVM detailOwner;
 
     internal static void DetailOpened(TooltipContextVM owner, object template) {
@@ -43,7 +43,7 @@ internal sealed partial class PsionHud : MonoBehaviour {
     private GraphicRaycaster raycaster;
     private RectTransform canvasRect, root, badge, panel, content, gauge;
     private TextMeshProUGUI title, counter, badgeLabel, footer;
-    private Button openButton, augmentTab, learnTab;
+    private Button openButton, augmentTab, learnTab, skinsTab;
     private ScrollRect scroll;
     private PsionNativeSkin skin;
     private UnitEntityData unit;
@@ -82,16 +82,19 @@ internal sealed partial class PsionHud : MonoBehaviour {
     private static bool InPlay(Game game) => game?.Player != null && game.CurrentlyLoadedArea != null && !game.IsLoadingSave
         && (game.CurrentMode == GameModeType.Default || game.CurrentMode == GameModeType.Pause);
 
-    private static UnitEntityData SelectedPsion(Game game) {
+    private static UnitEntityData SelectedLedgerUnit(Game game) {
         // Match the native inspection/action panel's *first actual selection*. Do not
         // search for a psion inside the selection or fall back to any other party member.
         var selected = game?.SelectionCharacter?.FirstSelectedUnit;
         return selected != null && selected.IsInGame && game.Player.PartyAndPets.Contains(selected)
-            && (PsionClass.Level(selected) > 0 || PsionKalashtarRace.IsKalashtar(selected)) ? selected : null;
+            && (HasPsionLedger(selected) || selected.IsDirectlyControllable) ? selected : null;
     }
 
+    private static bool HasPsionLedger(UnitEntityData owner) => owner != null
+        && (PsionClass.Level(owner)>0 || PsionKalashtarRace.IsKalashtar(owner));
+
     private bool OwnsCurrentPage(UnitEntityData owner) => InPlay(Game.Instance)
-        && ReferenceEquals(owner, unit) && ReferenceEquals(owner, SelectedPsion(Game.Instance));
+        && ReferenceEquals(owner, unit) && ReferenceEquals(owner, SelectedLedgerUnit(Game.Instance));
 
     private void Update() {
         var game = Game.Instance;
@@ -104,15 +107,17 @@ internal sealed partial class PsionHud : MonoBehaviour {
 
         // Selection changes bypass the status polling interval. In particular, the
         // previous character's page shouldn't remain clickable during a handoff.
-        var selected = SelectedPsion(game);
+        var selected = SelectedLedgerUnit(game);
         if (!ReferenceEquals(selected, unit)) {
             ClearCapture();
             unit = selected;
-            pool = unit?.Parts.Ensure<UnitPartPsionicPool>();
+            pool = HasPsionLedger(unit) ? unit.Parts.Ensure<UnitPartPsionicPool>() : null;
             pool?.Initialize();
-            if (unit != null) PsionLearning.RefreshFacts(unit);
+            if (pool != null) PsionLearning.RefreshFacts(unit);
             confirmImplant=false;
-            learning = unit != null && PsionClass.Level(unit)>0 && pool.KnownFor(unit).Count == 0;
+            skinsPage=unit!=null && pool==null;
+            skinNotice=null;
+            learning = pool != null && PsionClass.Level(unit)>0 && pool.KnownFor(unit).Count == 0;
             ResetRows(true);
             nextTick = 0;
         }
@@ -191,7 +196,8 @@ internal sealed partial class PsionHud : MonoBehaviour {
         skin.Button(panel, "×", Width - 42, 12, 29, 27, Toggle, PsionNativeSkin.Card, 18);
         learnTab = skin.Button(panel, L("Learn", "学习异能"), 16, 58, 118, 25, () => Tab(true));
         augmentTab = skin.Button(panel, L("Augment", "异能增幅"), 141, 58, 118, 25, () => Tab(false));
-        counter = skin.Text(panel, "", 268, 56, 300, 30, 14, PsionNativeSkin.Violet, true, TextAlignmentOptions.MidlineRight);
+        skinsTab = skin.Button(panel, L("Psionic Skins", "灵皮"), 266, 58, 104, 25, OpenSkinsPage);
+        counter = skin.Text(panel, "", 389, 56, 179, 30, 14, PsionNativeSkin.Violet, true, TextAlignmentOptions.MidlineRight, fullLine:true);
 
         var scroller = PsionNativeSkin.Box(panel, "Power Catalog", 14, 103, Width - 28, Height - 153);
         PsionNativeSkin.Paint(scroller, PsionNativeSkin.Deep, true);
@@ -294,7 +300,8 @@ internal sealed partial class PsionHud : MonoBehaviour {
         Refresh();
     }
     private void Tab(bool learn) {
-        if (learning == learn) return;
+        if (pool == null || (!skinsPage && learning == learn)) return;
+        skinsPage=false; skinNotice=null;
         learning = learn;
         ResetRows(true);
         Refresh();
@@ -307,8 +314,14 @@ internal sealed partial class PsionHud : MonoBehaviour {
     }
 
     private void Refresh() {
-        if (unit == null || pool == null || root == null) return;
+        if (unit == null || root == null) return;
         Layout();
+        if (pool == null) {
+            badgeLabel.text = L("Psionic Skins", "灵皮");
+            gauge.sizeDelta = new Vector2(0,3);
+            if(expanded) RefreshSkinPage();
+            return;
+        }
         var known = pool.KnownFor(unit);
         int sml = PsionClass.EffectiveManifestingLevel(unit);
         int ml = PsionClass.ManifestingLevel(unit, sml);
@@ -320,6 +333,8 @@ internal sealed partial class PsionHud : MonoBehaviour {
         badgeLabel.text = $"PP {available}/{maximum}  ·  SML {sml}  ·  ML {ml}";
         gauge.sizeDelta = new Vector2(maximum > 0 ? (BadgeW - 81) * Mathf.Clamp01((float)available / maximum) : 0, 3);
         if (!expanded) return;
+        if (skinsPage) { RefreshSkinPage(); return; }
+        UpdateSkinTabs(false);
 
         title.text = unit.CharacterName.ToString();
         bool hasClass=PsionClass.Level(unit)>0;

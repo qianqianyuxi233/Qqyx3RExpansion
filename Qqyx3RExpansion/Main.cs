@@ -201,6 +201,7 @@ public static class Main {
                 ConfigureSafely("PsionLHigh", Psionics.PsionLHigh.Configure);
                 ConfigureSafely("PsionKalashtarRace", Psionics.PsionKalashtarRace.Configure);
                 ConfigureSafely("PsionPowerLink", Psionics.PsionPowerLink.Configure);
+                ConfigureSafely("PsionSkins", Psionics.PsionSkins.Configure);
                 ConfigureSafely("PsionM4Feats", Psionics.PsionM4Feats.Configure);
                 ConfigureSafely("PsionMythicFeats", Psionics.PsionMythicFeats.Configure);
                 ConfigureSafely("PsionL4Catalog", Psionics.PsionLearning.VerifyFourthRankRegistration);
