@@ -56,6 +56,10 @@ public static class Main {
         GUILayout.Space(4);
         GUILayout.Label("　改动会在下次启动游戏时生效。");
 
+        Psionics.PsionicsEngine.DrawDiagnostics();
+#if QQYX_TRAINING_DUMMY
+        TrainingDummy.DrawGUI();
+#endif
         GUILayout.EndVertical();
     }
 
@@ -145,6 +149,64 @@ public static class Main {
                 ConfigureSafely("拔刀师（进阶职业）", IaijutsuMaster.Configure);
                 // 魂之弓是进阶职业：先建「投掷灵刃」专长，再建职业本体
                 ConfigureSafely("魂之弓（进阶职业）", Soulbow.Configure);
+                ConfigureSafely("灵能核心引擎", Psionics.PsionicsEngine.Configure);
+                ConfigureSafely("心灵术士异能", Psionics.PsionPowers.Configure);
+#if QQYX_TRAINING_DUMMY
+                ConfigureSafely("测试假人", TrainingDummy.Configure);
+#endif
+                ConfigureSafely("M3 首批异能", Psionics.PsionM3.Configure);
+                ConfigureSafely("M3 一级减速与士气", Psionics.PsionM3General.Configure);
+                ConfigureSafely("M3 一级预知与皮肤增厚", Psionics.PsionL1Buffs.Configure);
+                ConfigureSafely("M3 一级操控物体", Psionics.PsionL1Control.Configure);
+                ConfigureSafely("M3 一级星质构装体", Psionics.PsionL1Astral.Configure);
+                ConfigureSafely("M3 一级灵能魅惑", Psionics.PsionL1Charm.Configure);
+                ConfigureSafely("PsionL2Buffs", Psionics.PsionL2Buffs.Configure);
+                ConfigureSafely("PsionL2Attack", Psionics.PsionL2Attack.Configure);
+                ConfigureSafely("PsionL2Mental", Psionics.PsionL2Mental.Configure);
+                ConfigureSafely("PsionL2Multi", Psionics.PsionL2Multi.Configure);
+                ConfigureSafely("PsionL2Utility", Psionics.PsionL2Utility.Configure);
+                ConfigureSafely("PsionL2BrainLock", Psionics.PsionL2BrainLock.Configure);
+                ConfigureSafely("PsionL4Utility", Psionics.PsionL4Utility.Configure);
+                ConfigureSafely("PsionL4Attack", Psionics.PsionL4Attack.Configure);
+                ConfigureSafely("PsionL4Buffs", Psionics.PsionL4Buffs.Configure);
+                ConfigureSafely("PsionL4Control", Psionics.PsionL4Control.Configure);
+                ConfigureSafely("PsionL4Mindwipe", Psionics.PsionL4Mindwipe.Configure);
+                ConfigureSafely("PsionL4DeathUrge", Psionics.PsionL4DeathUrge.Configure);
+                ConfigureSafely("PsionL4EmpathicFeedback", Psionics.PsionL4EmpathicFeedback.Configure);
+                ConfigureSafely("PsionL3HeavyEarth", Psionics.PsionL3HeavyEarth.Configure);
+                ConfigureSafely("PsionL4Backfill", Psionics.PsionL4Backfill.Configure);
+                ConfigureSafely("M3 一级目录校验", Psionics.PsionLearning.VerifyFirstRankRegistration);
+                ConfigureSafely("PsionL3Attack", Psionics.PsionL3Attack.Configure);
+                ConfigureSafely("PsionL3Buffs", Psionics.PsionL3Buffs.Configure);
+                ConfigureSafely("PsionL3Control", Psionics.PsionL3Control.Configure);
+                ConfigureSafely("PsionL3EnergyFields", Psionics.PsionL3EnergyFields.Configure);
+                ConfigureSafely("PsionL3Transfer", Psionics.PsionL3Transfer.Configure);
+                ConfigureSafely("PsionL3Hustle", Psionics.PsionL3Hustle.Configure);
+                ConfigureSafely("PsionL3TimeHop", Psionics.PsionL3TimeHop.Configure);
+                ConfigureSafely("M3 二环目录校验", Psionics.PsionLearning.VerifySecondRankRegistration);
+                ConfigureSafely("M3 三环目录校验", Psionics.PsionLearning.VerifyThirdRankRegistration);
+                ConfigureSafely("PsionL5", Psionics.PsionL5.Configure);
+                ConfigureSafely("PsionL5Body", Psionics.PsionL5Body.Configure);
+                ConfigureSafely("PsionL5Break", Psionics.PsionL5Break.Configure);
+                ConfigureSafely("PsionL5Delayed", Psionics.PsionL5Delayed.Configure);
+                ConfigureSafely("PsionL5Feedback", Psionics.PsionL5Feedback.Configure);
+                ConfigureSafely("PsionL5Current", Psionics.PsionL5Current.Configure);
+                ConfigureSafely("PsionL5Shambler", Psionics.PsionL5Shambler.Configure);
+                ConfigureSafely("PsionL5Buffer", Psionics.PsionL5Buffer.Configure);
+                ConfigureSafely("PsionL5Catalog", Psionics.PsionL5.VerifyRegistration);
+#if QQYX_TRAINING_DUMMY
+                if (Psionics.PsionicsEngine.DiagnosticsEnabled)
+                    ConfigureSafely("PsionL5StandardProbe", Psionics.PsionL5StandardProbe.Configure);
+#endif
+                ConfigureSafely("PsionLHigh", Psionics.PsionLHigh.Configure);
+                ConfigureSafely("PsionKalashtarRace", Psionics.PsionKalashtarRace.Configure);
+                ConfigureSafely("PsionPowerLink", Psionics.PsionPowerLink.Configure);
+                ConfigureSafely("PsionM4Feats", Psionics.PsionM4Feats.Configure);
+                ConfigureSafely("PsionMythicFeats", Psionics.PsionMythicFeats.Configure);
+                ConfigureSafely("PsionL4Catalog", Psionics.PsionLearning.VerifyFourthRankRegistration);
+                ConfigureSafely("心灵术士", Psionics.PsionClass.Configure);
+                ConfigureSafely("PsionAzataMerge", Psionics.PsionAzataMerge.Configure);
+                ConfigureSafely("PsionMythicAbilities", Psionics.PsionMythicAbilities.Configure);
 
                 // ⚠ 缺陷必须放在**所有专长注册之后**：它会把
                 //   BasicFeatSelection.AllFeatures 快照复制成「缺陷补偿专长」池，

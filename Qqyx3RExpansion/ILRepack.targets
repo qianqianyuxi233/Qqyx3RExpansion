@@ -6,6 +6,8 @@
 <Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Target Name="MergeBlueprintCore" AfterTargets="Build" Condition="'$(IsCrossTargetingBuild)' != 'true'">
     <PropertyGroup>
+      <ModMergeDebugInfo Condition="'$(DebugType)' != 'none'">true</ModMergeDebugInfo>
+      <ModMergeDebugInfo Condition="'$(DebugType)' == 'none'">false</ModMergeDebugInfo>
       <_UnmergedAssembly>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', '$(TargetFileName)'))</_UnmergedAssembly>
       <_MergedAssemblyDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'ilrepack'))</_MergedAssemblyDir>
       <_MergedAssembly>$(_MergedAssemblyDir)\$(TargetFileName)</_MergedAssembly>
@@ -21,7 +23,7 @@
     <MakeDir Directories="$(_MergedAssemblyDir)" />
     <Delete Files="$(MergedBlueprintCorePdb)" Condition="Exists('$(MergedBlueprintCorePdb)')" />
     <Message Text="Merging: @(_ModMergeInput) -&gt; $(_MergedAssembly)" Importance="High" />
-    <ILRepack Parallel="true" DebugInfo="true" Internalize="true" InternalizeExclude="$(AssemblyName)"
+    <ILRepack Parallel="true" DebugInfo="$(ModMergeDebugInfo)" Internalize="true" InternalizeExclude="$(AssemblyName)"
               InputAssemblies="@(_ModMergeInput)" TargetKind="Dll" LibraryPath="$(TargetDir)" OutputFile="$(_MergedAssembly)" />
     <Copy SourceFiles="$(_MergedAssembly)" DestinationFiles="$(TargetPath)" />
     <Copy SourceFiles="$(MergedBlueprintCorePdb)" DestinationFiles="$(TargetDir)$(TargetName).pdb" Condition="Exists('$(MergedBlueprintCorePdb)')" />

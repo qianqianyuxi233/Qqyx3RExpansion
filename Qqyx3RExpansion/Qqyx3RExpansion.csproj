@@ -6,14 +6,22 @@
 		<TargetFramework>net481</TargetFramework>
 		<AssemblyName>Qqyx3RExpansion</AssemblyName>
 		<Description>qqyx's 3.5 Rules Expansion</Description>
-		<Version>1.0.5.2</Version>
+		<Version>1.1.0.0</Version>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<LangVersion>latest</LangVersion>
 		<RootNamespace>Qqyx3RExpansion</RootNamespace>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+		<!-- Player release packages never carry build-machine paths or debug symbols. -->
+		<DebugType Condition="'$(Configuration)' == 'Release' and '$(EnableTrainingDummy)' != 'true'">none</DebugType>
+		<DebugSymbols Condition="'$(Configuration)' == 'Release' and '$(EnableTrainingDummy)' != 'true'">false</DebugSymbols>
 		<RestoreAdditionalProjectSources>https://api.nuget.org/v3/index.json</RestoreAdditionalProjectSources>
 		<ImplicitUsings>enable</ImplicitUsings>
 	</PropertyGroup>
+	<!-- Opt in for local playtests; regular packages do not contain the dummy. -->
+	<PropertyGroup Condition="'$(EnableTrainingDummy)' == 'true'">
+		<DefineConstants>$(DefineConstants);QQYX_TRAINING_DUMMY</DefineConstants>
+	</PropertyGroup>
+
 	<PropertyGroup Condition="'$(WrathInstallDir)' != ''">
 		<WrathManagedDir>$(WrathInstallDir)\Wrath_Data\Managed</WrathManagedDir>
 		<TabletopTweaksCorePath>$(WrathInstallDir)\Mods\TabletopTweaks-Core\TabletopTweaks-Core.dll</TabletopTweaksCorePath>
@@ -23,6 +31,7 @@
 		<Reference Include="$(WrathManagedDir)\Core*.dll" />
 		<Reference Include="$(WrathManagedDir)\Owlcat*.dll" Publicize="true" />
 		<Reference Include="$(WrathManagedDir)\Assembly-CSharp.dll" Publicize="true" />
+		<Reference Include="$(WrathManagedDir)\AstarPathfindingProject.dll" Private="false" />
 		<Reference Include="$(WrathManagedDir)\UnityModManager\UnityModManager.dll" Publicize="true" />
 		<Reference Include="$(WrathManagedDir)\Newtonsoft.Json.dll" />
 		<Reference Include="$(WrathManagedDir)\UniRx.dll" Private="false" />
@@ -45,7 +54,7 @@
 	<Target Name="ValidateWrathReferences" BeforeTargets="ResolveAssemblyReferences" Condition="'$(DesignTimeBuild)' != 'true'">
 		<Error Condition="'$(WrathInstallDir)' == ''" Text="请在仓库根 GamePath.props 中设置 WrathInstallDir，或传入 -p:WrathInstallDir=&quot;&lt;游戏目录&gt;&quot;。" />
 		<ItemGroup>
-			<_RequiredGameAssembly Include="$(WrathManagedDir)\Assembly-CSharp.dll;$(WrathManagedDir)\UnityEngine.CoreModule.dll;$(WrathManagedDir)\Newtonsoft.Json.dll;$(WrathManagedDir)\UniRx.dll" />
+			<_RequiredGameAssembly Include="$(WrathManagedDir)\Assembly-CSharp.dll;$(WrathManagedDir)\UnityEngine.CoreModule.dll;$(WrathManagedDir)\Newtonsoft.Json.dll;$(WrathManagedDir)\UniRx.dll;$(WrathManagedDir)\AstarPathfindingProject.dll" />
 			<_RequiredUmmAssembly Include="$(WrathManagedDir)\UnityModManager\UnityModManager.dll;$(WrathManagedDir)\UnityModManager\0Harmony.dll" />
 		</ItemGroup>
 		<Error Condition="!Exists('%(_RequiredGameAssembly.Identity)')" Text="游戏引用缺失：%(_RequiredGameAssembly.Identity)。请检查 WrathInstallDir 和游戏安装。" />
@@ -58,7 +67,7 @@
 		<Error Condition="'$(PkgWW-Blueprint-Core)' == '' or !Exists('$(PkgWW-Blueprint-Core)\content\BlueprintCore\LICENSE')" Text="找不到当前 WW-Blueprint-Core 包的完整许可；请还原 NuGet 包后重试。" />
 		<ItemGroup>
 			<_ModPayload Include="$(TargetPath)"><ModPath>$(TargetFileName)</ModPath></_ModPayload>
-			<_ModPayload Include="$(MergedBlueprintCorePdb)" Condition="Exists('$(MergedBlueprintCorePdb)')"><ModPath>$(TargetName).pdb</ModPath></_ModPayload>
+			<_ModPayload Include="$(MergedBlueprintCorePdb)" Condition="'$(DebugType)' != 'none' and Exists('$(MergedBlueprintCorePdb)')"><ModPath>$(TargetName).pdb</ModPath></_ModPayload>
 			<_ModPayload Include="Info.json"><ModPath>Info.json</ModPath></_ModPayload>
 			<_ModPayload Include="LocalizedStrings.json"><ModPath>LocalizedStrings.json</ModPath></_ModPayload>
 			<_ModAsset Include="Assets\**\*.png;Assets\**\*.jpg" />

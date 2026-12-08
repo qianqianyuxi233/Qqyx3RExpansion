@@ -398,3 +398,10 @@ FodyWeavers.xsd
 # JetBrains Rider
 *.sln.iml
 /GamePath.props
+
+# Local psionics design notes and source artwork
+/Psion_CHANGELOG.md
+/Psion_DESIGN.md
+/Psionics_DESIGN.md
+/Psionics_M1_CHANGELOG.md
+/Qqyx3RExpansion/Assets/Icons/Psionics/source_four_powers.png
