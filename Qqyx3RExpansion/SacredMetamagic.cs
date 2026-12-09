@@ -44,10 +44,6 @@ namespace Qqyx3RExpansion;
 /// </summary>
 internal static class SacredMetamagic {
 
-    /// <summary>Classes/Cleric/ChannelEnergyFeature —— 引导能量（先决条件）</summary>
-    private const string ChannelEnergyFeatureGuid = "a79013ff4bcd4864cb669622a29ddafb";
-    /// <summary>Classes/Cleric/ChannelEnergyResource —— 引导能量次数（燃料）</summary>
-    private const string ChannelEnergyResourceGuid = "5e2bba3e07c37be42909a12945c27de7";
     /// <summary>Classes/Cleric/ChannelEnergy —— 只为借图标</summary>
     private const string ChannelEnergyAbilityGuid = "f5fc9a1a2a3c1a946a31b320d1dd31b2";
 
@@ -159,8 +155,6 @@ internal static class SacredMetamagic {
     };
 
     internal static void Configure() {
-        var channelFeature = BlueprintTool.GetRef<BlueprintFeatureReference>(ChannelEnergyFeatureGuid);
-        var channelResource = BlueprintTool.GetRef<BlueprintAbilityResourceReference>(ChannelEnergyResourceGuid);
 
         var options = new List<Blueprint<BlueprintFeatureReference>>();
         int built = 0;
@@ -175,7 +169,7 @@ internal static class SacredMetamagic {
 
             var icon = prerequisite.Icon;
             var buff = ConfigureBuff(variant, icon);
-            var ability = ConfigureAbility(variant, buff, channelResource, icon);
+            var ability = ConfigureAbility(variant, buff, icon);
             options.Add(ConfigureFeat(variant, ability, icon));
             built++;
         }
@@ -193,7 +187,7 @@ internal static class SacredMetamagic {
                 + "只有神术能受益；奥术法术不受影响。\n"
                 + "这个专长可以被多次选取，每次必须选择一个不同的超魔专长。"))
             .SetIcon(selectionIcon)
-            .AddPrerequisiteFeature(channelFeature)
+            .AddComponent(new SacredMetamagicChannelPrerequisite { name = "$SacredMetamagic$ChannelPrerequisite" })
             .AddToAllFeatures(options.ToArray())
             .SetGroups(FeatureGroup.Feat)
             .Configure();
@@ -222,7 +216,6 @@ internal static class SacredMetamagic {
 
     /// <summary>变体的能力：自由动作挂 buff，并消耗 1 + 环数 次引导能量。</summary>
     private static BlueprintAbility ConfigureAbility(Variant variant, BlueprintBuff buff,
-                                                     BlueprintAbilityResourceReference channelResource,
                                                      Sprite icon) {
         var name = "SacredMetamagic" + variant.Key + "Ability";
         int cost = 1 + variant.LevelCost;
@@ -237,14 +230,8 @@ internal static class SacredMetamagic {
             .SetType(AbilityType.Supernatural)
             .SetRange(AbilityRange.Personal)
             .SetActionType(UnitCommand.CommandType.Free)
-            // 消耗 1 + 该超魔的环数 次引导能量 —— 用自定义组件跨两个槽位扣：
-            // 先扣牧师引导能量，不够的部分再扣神圣驱魔师的第二个槽位
             .AddComponent(new SacredMetamagicResourceLogic {
                 name = "$" + name + "$ResourceLogic",
-                m_PrimaryResource = BlueprintTool.GetRef<BlueprintAbilityResourceReference>(
-                    ChannelEnergyResourceGuid),
-                m_SecondaryResource = BlueprintTool.GetRef<BlueprintAbilityResourceReference>(
-                    SacredExorcist.ChannelResourceGuid),
                 Amount = cost,
             })
             .AddComponent(new AbilityEffectRunAction {
