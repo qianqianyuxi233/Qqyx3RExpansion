@@ -35,8 +35,14 @@ internal static class PsionM4Feats {
         PsionAstralArchetype.ConfigureBoost();
         var features=PsionM4Basic.Features.Concat(new[]{PsionM4Expanded.Feature,PsionM4Overchannel.Feature,
             PsionM4Empower.Feature,PsionM4Delay.Feature,PsionAstralArchetype.BoostFeature})
-            .Concat(PsionM4Metapsionics.Regular).ToArray();
-        if(features.Length!=13 || features.Any(x=>x==null) || features.Distinct().Count()!=features.Length)
+            .Concat(PsionM4Metapsionics.Regular)
+#if QQYX_3R_112
+            .Concat(PsionL4Utility.MetamorphosisEnabled && Polymorph3R.ThreeRShapeRuntime.TransferReady &&
+                Polymorph3R.ThreeRShapeTransfer.Feature is { } transfer
+                ? new[]{transfer} : Array.Empty<BlueprintFeature>())
+#endif
+            .ToArray();
+        if(features.Any(x=>x==null) || features.Distinct().Count()!=features.Length)
             throw new InvalidOperationException("M4 feat roster is missing a blueprint or has a duplicate.");
         foreach(var feature in features.Where(x=>x!=PsionM4Delay.Feature&&x!=PsionM4Empower.Feature
             && x!=PsionM4Metapsionics.Maximize && x!=PsionM4Metapsionics.Quicken && x!=PsionM4Metapsionics.Twin))RegisterPsionicFeat(feature);
@@ -52,7 +58,7 @@ internal static class PsionM4Feats {
         }
         FeatPools.AddToBasicFeats(refs);
         ready=true;
-        Main.Log?.Log("[Psionics] M4: thirteen psionic feats registered; Psion bonus choices at 1/5/10/15/20.");
+        Main.Log?.Log($"[Psionics] M4: {features.Length} psionic feats registered; Psion bonus choices at 1/5/10/15/20.");
     }
 
     // Legacy placeholders remain valid serialized facts but don't count as choices.

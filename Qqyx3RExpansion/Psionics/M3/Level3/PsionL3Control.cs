@@ -31,6 +31,11 @@ using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using UnityEngine;
 
+#if QQYX_3R_112
+using Qqyx3RExpansion.Counterspells;
+using Qqyx3RExpansion.Reactions;
+#endif
+
 namespace Qqyx3RExpansion.Psionics;
 
 internal static class PsionL3Control {
@@ -52,8 +57,18 @@ internal static class PsionL3Control {
         var sight = PsionPowers.RequireIcon("icon_touchsight.png");
         const string dEn = "Dispel eligible magic and psionics within medium range, checking all effects on one unit or all qualifying effects in a 20-foot radius. Each check is d20 + ML (maximum +10) against 11 + the source level. +2 to every check per extra PP (maximum 5 extra PP).";
         const string dZh = "中距。选择一个单位或半径20英尺的区域，逐一尝试解除所有符合条件的魔法和灵能效果。每次判定为 d20＋ML（最多＋10），DC 为11＋效果源等级；每额外投入1 PP，每次判定＋2，最多额外投入5 PP。";
+#if QQYX_3R_112
+        var dispelCounter = CounterspellContent.DispelPsionicsCounterGuid;
+        Build(Dispel + ".counter", dispelCounter, "Counterspell", "反制法术", dEn, dZh, dispel, AbilityRange.Medium)
+            .SetDescription(CounterspellContent.CounterDescription)
+            .SetCanTargetEnemies(true).OnConfigure(bp => bp.m_Parent = Ref(DispelBp))
+            .AddComponent(Mark(Dispel)).AddComponent(new QqyxCounterspellOnly()).Configure();
+        var dispelModes = new[] { Ref(DispelUnit), Ref(DispelArea), Ref(dispelCounter) };
+#else
+        var dispelModes = new[] { Ref(DispelUnit), Ref(DispelArea) };
+#endif
         Build(Dispel, DispelBp, "Dispel Psionics", "解除灵能", dEn, dZh, dispel, AbilityRange.Medium)
-            .AddComponent(new AbilityVariants { m_Variants = new[] { Ref(DispelUnit), Ref(DispelArea) } }).Configure();
+            .AddComponent(new AbilityVariants { m_Variants = dispelModes }).Configure();
         Build(Dispel + ".unit", DispelUnit, "Dispel Psionics: Target", "解除灵能：目标", dEn, dZh, dispel, AbilityRange.Medium)
             .SetCanTargetEnemies(true).SetCanTargetSelf(true).SetCanTargetFriends(true)
             .OnConfigure(bp => bp.m_Parent = Ref(DispelBp))
@@ -134,6 +149,10 @@ public sealed class PsionL3DispelAction : ContextAction {
         if (Context is not AbilityExecutionContext cast || cast.MaybeCaster is not { } caster
             || !PsionicHarmonyPatches.TryGetPlan(cast, out var plan)) return;
         int bonus = (plan.Cost - plan.Power.BaseCost) * 2;
+        int? maxCasterLevel = 10;
+#if QQYX_3R_112
+        if (plan.Power.Id == PsionL10LegendaryDispel.Id) maxCasterLevel = null; // use the full native ML
+#endif
         void RemoveBuffs(UnitEntityData recipient) {
             foreach (var buff in recipient.Buffs.Enumerable
                 .Where(b => b.Active && !b.IsNotDispelable && !b.HiddenInInspector && b.Context != null
@@ -141,7 +160,7 @@ public sealed class PsionL3DispelAction : ContextAction {
                 .OrderBy(b=>!Area && PsionL6Support.IsDispellingBuffer(b)).ThenByDescending(b => b.Context.Params.CasterLevel).ToArray()) {
                 if (!buff.Active) continue;
                 var rule = cast.TriggerRule(new RuleDispelMagic(caster, recipient, buff, RuleDispelMagic.CheckType.CasterLevel, StatType.Unknown, null)
-                    { Bonus = bonus, MaxCasterLevel = 10 });
+                    { Bonus = bonus, MaxCasterLevel = maxCasterLevel });
                 if (!rule.Success) buff.Blueprint.GetComponent<AddDispelMagicFailedTrigger>()?.OnDispelFailed(cast, buff);
             }
         }
@@ -174,7 +193,7 @@ public sealed class PsionL3DispelAction : ContextAction {
         }
         foreach (var effect in areas)
             cast.TriggerRule(new RuleDispelMagic(caster, effect.Context.MaybeCaster ?? caster, effect,
-                RuleDispelMagic.CheckType.CasterLevel, StatType.Unknown) { Bonus = bonus, MaxCasterLevel = 10 });
+                RuleDispelMagic.CheckType.CasterLevel, StatType.Unknown) { Bonus = bonus, MaxCasterLevel = maxCasterLevel });
     }
 }
 

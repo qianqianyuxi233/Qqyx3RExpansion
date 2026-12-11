@@ -45,6 +45,9 @@ internal static class PsionLearning {
     }
 
     internal static readonly Power[] Catalog = new Power[] {
+#if QQYX_3R_112
+        new(Reactions.ReactionSpells.SyncId, Reactions.ReactionSpells.SyncGuid, "Synchronicity", "同步术", 1, 1, 2),
+#endif
         new(PsionPowers.Ectoplasm, PsionPowers.EctoplasmBlueprint, "Entangling Ectoplasm", "星质纠缠", 1, 1, 2),
         new(PsionPowers.Vigor, PsionPowers.VigorBlueprint, "Vigor", "活力术", 1, 1, 1),
         new(PsionPowers.Armor, PsionPowers.ArmorBlueprint, "Inertial Armor", "惰性护甲", 1, 1, 2),
@@ -120,13 +123,19 @@ internal static class PsionLearning {
         new("energy-push", "0aee10863d8241f09065d2c743887140", "Energy Push", "能量冲撞", 2, 3, 2),
         new("dimension-twist", "d8392c13729e4f6585a7a82013710204", "Dimension Twister", "次元扭曲", 3, 5, 0),
         new("heavy-earth", "6d970ee1678640e39ef9b4dbd721ebf0", "Heavy Earth", "沉重大地", 3, 5, 0),
-    }.Concat(PsionL5.Powers).Concat(PsionLHigh.Powers).ToArray();
+    }.Concat(PsionL5.Powers).Concat(PsionLHigh.Powers)
+        .Where(power=>PsionL4Utility.MetamorphosisEnabled || power.Id!=PsionL4Utility.Morph)
+#if QQYX_3R_112
+        .Where(power=>Reactions.ReactionSpells.SynchronicityEnabled || power.Id!=Reactions.ReactionSpells.SyncId)
+#endif
+        .ToArray();
 
     internal static void VerifyFourthRankRegistration() {
         var powers=Catalog.Where(p=>p.Rank==4).ToArray();
         var disciplines=Enumerable.Range(0,6).Select(d=>powers.Count(p=>p.Discipline==d)).ToArray();
-        if(powers.Length!=18 || powers.Count(p=>p.Discipline<0)!=10
-            || !disciplines.SequenceEqual(new[]{0,1,2,2,2,1})
+        int metamorphosis = PsionL4Utility.MetamorphosisEnabled ? 1 : 0;
+        if(powers.Length!=17+metamorphosis || powers.Count(p=>p.Discipline<0)!=10
+            || !disciplines.SequenceEqual(new[]{0,1,2,1+metamorphosis,2,1})
             || Catalog.Select(p=>p.Guid).Distinct(StringComparer.Ordinal).Count()!=Catalog.Length)
             throw new InvalidOperationException("Incorrect M3 rank-four catalog totals");
         var missing=powers.Where(p=>!p.TryAbility(out _)).Select(p=>p.Id).ToArray();
@@ -165,7 +174,12 @@ internal static class PsionLearning {
             throw new InvalidOperationException("Duplicate first-rank power blueprint");
         int general = rankOne.Count(power => power.Discipline < 0);
         var schools = Enumerable.Range(0, 6).Select(school => rankOne.Count(power => power.Discipline == school)).ToArray();
-        if (rankOne.Length != 19 || general != 13 || schools.Any(count => count != 1))
+#if QQYX_3R_112
+        int extraGeneralPowers = Reactions.ReactionSpells.SynchronicityEnabled ? 1 : 0;
+#else
+        const int extraGeneralPowers = 0;
+#endif
+        if (rankOne.Length != 19 + extraGeneralPowers || general != 13 + extraGeneralPowers || schools.Any(count => count != 1))
             throw new InvalidOperationException("First-rank power coverage below approved minimum");
         foreach (var power in rankOne) {
             if (!power.TryAbility(out _))
@@ -229,12 +243,22 @@ internal static class PsionLearning {
             && Valid(unit,entry.Key,power,sml));
     }
     internal static int LearningSlot(UnitEntityData unit, UnitPartPsionicPool pool, Power power, IReadOnlyDictionary<string,int> known) {
+#if QQYX_3R_112
+        if(!Reactions.ReactionSpells.SynchronicityEnabled && power.Id==Reactions.ReactionSpells.SyncId)return 0;
+#endif
         int sml = PsionClass.EffectiveManifestingLevel(unit);
         if (sml <= 0 || power.Rank >= 10 || known.ContainsKey(power.Id) || PsionM4Expanded.HasChoice(unit,power.Id) || !Permitted(unit, power) || !power.TryAbility(out _)
             || unit.Stats.Intelligence.CalculatePermanentValueWithoutEnhancement() < 10 + power.Rank) return 0;
         var entries = pool.LearnedPsionPowers;
         for (int slot = 1; slot <= PsionClass.KnownCapacity(sml); slot++) {
             if (!Valid(unit, slot, power, sml)) continue;
+            // Reserve an already-learned paused choice without granting or showing it.
+            if(!PsionL4Utility.MetamorphosisEnabled && entries.TryGetValue(slot,out var retired) &&
+                retired==PsionL4Utility.Morph)continue;
+#if QQYX_3R_112
+            if(!Reactions.ReactionSpells.SynchronicityEnabled &&
+                entries.TryGetValue(slot,out var paused) && paused==Reactions.ReactionSpells.SyncId)continue;
+#endif
             if (!entries.TryGetValue(slot, out var id) || id == null
                 || !ById.TryGetValue(id, out var occupied) || !Valid(unit, slot, occupied, sml))
                 return slot;
@@ -328,6 +352,7 @@ internal static class PsionLearning {
         if (PsionL5StandardProbe.Ready)
             Reconcile(unit,PsionL5StandardProbe.Guid,PsionClass.EffectiveManifestingLevel(unit)>=9);
 #endif
+        if(!PsionL4Utility.MetamorphosisEnabled)Reconcile(unit,PsionL4Utility.MorphBlueprint,false);
         Reconcile(unit, PsionPowers.DismissBlueprint, known.ContainsKey(PsionPowers.Armor));
         Reconcile(unit, PsionM3.DismissBp, known.ContainsKey(PsionM3.Feedback));
         Reconcile(unit, PsionL2Buffs.DismissConcealBp, known.ContainsKey(PsionL2Buffs.Conceal));

@@ -38,14 +38,17 @@ internal static class PsionAstralMenu {
         new("invisibility", 4, "Natural Invisibility", "天然隐形", "Permanent even during attacks; cannot be dispelled / 攻击不解除，不可驱散"),
         new("sr", 4, "Power Resistance", "异能抗力", "SR 10 + HD / 法术抗力 10 + HD"),
         new("rend", 4, "Rend", "撕扯", "Claws; two hits on the same target per round cause 2d6 + 1.5 × STR modifier / 改为爪抓；同轮两次命中同一目标追加 2d6 + 1.5 倍力量调整值"),
+        // Append only: existing indices and their encoded save tokens are stable.
+        new("outflank", 2, "Outflank", "包抄", "Outflank teamwork feat / 获得团队专长包抄"),
     };
+    private const int LegacyEntryCount = 33, OutflankIndex = LegacyEntryCount;
     private static readonly int[] Offsets = BuildOffsets();
     internal const int MaximumExtra = 16;
 
     internal static int Tier(int cost) => cost >= 1 && cost <= 17 && cost % 2 == 1 ? (cost + 1) / 2 : 0;
     internal static int Budget(int tier) => tier switch { >= 1 and <= 3 => 1, >= 4 and <= 6 => 2, 7 or 8 => 4, 9 => 8, _ => 0 };
     internal static int Top(int tier) => Math.Min(Budget(tier), 4);
-    private const int SwiftBit = 1 << 30, ExtendedBit = 1 << 29;
+    private const int SwiftBit = 1 << 30, ExtendedBit = 1 << 29, OutflankBit = 1 << 28;
     private static readonly Dictionary<string,int> ExtendedTokens = new(StringComparer.Ordinal);
     private static readonly List<int[]> ExtendedPicks = new();
     internal static bool Swift(int token) => token >= 0 && (token & SwiftBit) != 0;
@@ -104,7 +107,7 @@ internal static class PsionAstralMenu {
     private static int[] BuildOffsets() {
         var result = new int[10];
         result[0] = 3;
-        for (int i = 1; i < result.Length; i++) result[i] = result[i - 1] + Choose(Entries.Length, i - 1);
+        for (int i = 1; i < result.Length; i++) result[i] = result[i - 1] + Choose(LegacyEntryCount, i - 1);
         return result;
     }
     internal static int Encode(IEnumerable<int> picks) {
@@ -120,6 +123,10 @@ internal static class PsionAstralMenu {
             ExtendedTokens.Add(key,token);
             return token;
         }
+        // The new option occupies its own bit; the remaining picks retain the
+        // exact old combinatorial encoding, including the original singleton IDs.
+        if (indices.Length > 0 && indices[indices.Length - 1] == OutflankIndex)
+            return OutflankBit | Encode(indices.Take(indices.Length - 1));
         int rank = Offsets[indices.Length];
         for (int i = 0; i < indices.Length; i++) rank += Choose(indices[i], i + 1);
         return rank;
@@ -135,11 +142,16 @@ internal static class PsionAstralMenu {
             indices=(int[])ExtendedPicks[i].Clone();
             return true;
         }
+        if ((token & OutflankBit) != 0) {
+            if (!TryDecode(token & ~OutflankBit, out var rest) || rest.Length >= 8) return false;
+            indices = rest.Append(OutflankIndex).ToArray();
+            return Encode(indices) == token;
+        }
         if (token is >= 0 and <= 2) { indices = new[] { token }; return true; }
         if (token < 3 || token >= Offsets[9]) return false;
         int count = 0;
         while (count < 8 && token >= Offsets[count + 1]) count++;
-        int rank = token - Offsets[count], current = Entries.Length - 1;
+        int rank = token - Offsets[count], current = LegacyEntryCount - 1;
         indices = new int[count];
         for (int k = count; k > 0; k--) {
             while (Choose(current, k) > rank) current--;

@@ -64,6 +64,7 @@ internal static class PsionSkinDamping {
                 .SetDescription(PsionClass.L("Skin.Damping.Buff.Desc",
                     "For 1 round, rolled numeric effects of spells, spell-like abilities, and psionic abilities affecting you use the lowest roll. This includes beneficial effects. Attack and saving throw rolls are unchanged.",
                     "持续 1 轮。影响你的法术、类法术能力及灵能，其掷骰决定的数值效果取最低值，有益效果也不例外。攻击检定与豁免检定不变。"))
+                .SetIcon(PsionPowers.RequireIcon("icon_skin_damping.png"))
                 .OnConfigure(bp => bp.Stacking = StackingType.Replace)
                 .Configure();
         } catch {
@@ -76,7 +77,7 @@ internal static class PsionSkinDamping {
         Buff != null && unit != null
         && unit.Buffs.GetFact(Buff) is { IsActive: true, IsSuppressed: false };
 
-    private static bool Eligible(BlueprintAbility source) => source != null
+    internal static bool Eligible(BlueprintAbility source) => source != null
         && (source.Type is AbilityType.Spell or AbilityType.SpellLike
             || source.GetComponent<PsionicAbilityComponent>() != null);
 

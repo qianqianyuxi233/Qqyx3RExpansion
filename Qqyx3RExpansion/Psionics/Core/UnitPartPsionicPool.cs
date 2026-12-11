@@ -8,7 +8,7 @@ using Newtonsoft.Json;
 
 namespace Qqyx3RExpansion.Psionics;
 
-public sealed class UnitPartPsionicPool : UnitPart, IUnitRestHandler {
+public sealed class UnitPartPsionicPool : UnitPart, IUnitRestHandler, IUnitPartSurviveRespec {
     // Null distinguishes a unit that has never received a pool from a depleted pool.
     [JsonProperty] private int? current;
     [JsonProperty] private int? creditedKalashtarCapacity;
@@ -54,7 +54,7 @@ public sealed class UnitPartPsionicPool : UnitPart, IUnitRestHandler {
     private List<int> LinkCharges=>powerLinkCharges??=new();
     internal int Implants => LinkCharges.Count;
     internal int LinkCapacity => PsionPowerLink.Capacity(Owner);
-    internal int ChargedLinks => PsionicManifesting.ChargedLinks(LinkCharges,LinkCapacity);
+    internal int ChargedLinks => PsionicManifesting.ChargedLinks(LinkCharges);
     internal int LinkUses {
         get {
             int total=0;
@@ -65,7 +65,22 @@ public sealed class UnitPartPsionicPool : UnitPart, IUnitRestHandler {
     internal int ArmedLinks => PsionKalashtarRace.IsKalashtar(Owner) ? Math.Min(Math.Max(0,armedLinks),ChargedLinks) : 0;
     internal int AvailableLinks => linkReservation==null && Owner?.State.IsUnconscious==false ? ArmedLinks : 0;
     internal bool LinkPending => linkReservation!=null;
-    internal void AddLinkShard() => LinkCharges.Add(PsionPowerLink.DailyUses);
+    // The charge ledger is also the count of permanently attached shards.
+    // No additional saved counter or migration flag is needed for the HP cost.
+    internal void AddLinkShard() {
+        LinkCharges.Add(PsionPowerLink.DailyUses);
+        RefreshLinkBinding();
+    }
+    private void RefreshLinkBinding() => PsionPowerLink.SyncBindingCost(Owner, Implants);
+
+    public bool ShouldSurviveRespec => Implants > 0;
+    public void CopyAfterRespec(UnitEntityData toUnit) {
+        if (toUnit == null || !ShouldSurviveRespec) return;
+        var next = toUnit.Parts.Ensure<UnitPartPsionicPool>();
+        if (!ReferenceEquals(this, next)) next.powerLinkCharges = new List<int>(LinkCharges);
+        // Preserve implants and remaining uses, not the transient cast selection.
+        next.armedLinks = 0;
+    }
     internal bool SetArmedLinks(int count) {
         if (linkReservation!=null || !PsionPowerLink.CanOperate(Owner) || count<0 || count>ChargedLinks) return false;
         armedLinks=count;
@@ -108,7 +123,7 @@ public sealed class UnitPartPsionicPool : UnitPart, IUnitRestHandler {
         if (!pay) return true;
         Reconcile();
         if (cost > Current || !hasLinks) return false;
-        if(links>0 && !PsionicManifesting.SpendLinkCharges(LinkCharges,links,PsionPowerLink.DailyUses,LinkCapacity))return false;
+        if(links>0 && !PsionicManifesting.SpendLinkCharges(LinkCharges,links,PsionPowerLink.DailyUses))return false;
         current = Current - cost;
         if(links>0)armedLinks=0;
         return true;
@@ -140,10 +155,12 @@ public sealed class UnitPartPsionicPool : UnitPart, IUnitRestHandler {
         Main.Log?.Log($"[Psionics] Rest restored PP {before} -> {maximum}/{maximum}");
     }
 
+    public override void OnApplyPostLoadFixes() => RefreshLinkBinding();
+
     public override void OnPostLoad() {
-        // Old saves can have queued more shards than the character can now activate.
-        // Normalize only the selection, never consume or remove any shard.
+        // Enforce a legal selection without discarding any old implants or charges.
         armedLinks=ArmedLinks;
+        RefreshLinkBinding();
         PsionLearning.RefreshFacts(Owner);
         if (PsionicsEngine.DiagnosticsEnabled)
             Main.Log?.Log($"[Psionics] PostLoad PP={current?.ToString() ?? "missing"}, reservations={reservations.Count}");

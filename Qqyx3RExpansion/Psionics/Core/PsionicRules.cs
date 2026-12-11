@@ -56,35 +56,35 @@ internal static class PsionicRules {
 }
 
 internal static class PsionicManifesting {
-    internal const int MaxPowerLinkShards = 4;
-    internal static int PowerLinkCapacityForHitDice(int hd) => hd switch {
-        < 1 => 0, < 7 => 1, < 13 => 2, < 20 => 3, _ => MaxPowerLinkShards
-    };
-    private static int CapLinks(int shards) => Math.Min(MaxPowerLinkShards,Math.Max(0,shards));
+    // Implant limits and activated charges are separate: an existing implant
+    // stays bound even if the owner later loses a level or respecializes.
+    internal static int ImplantLimit(int ml) => Math.Max(0, ml);
+    internal static int ImplantHealthCost(int installed) => -Math.Max(0, installed);
+    internal static bool CanImplantLink(int installed, int ml, int permanentHp) =>
+        installed >= 0 && installed < ImplantLimit(ml) && permanentHp > 1;
 
     internal static int LinkUsed(int extra, int shards) =>
-        (int)Math.Min(CapLinks(shards),(Math.Max(0,extra)+1L)/2);
+        (int)Math.Min(Math.Max(0, shards), (Math.Max(0, extra) + 1L) / 2);
     internal static int LinkCredit(int extra, int shards) =>
-        (int)Math.Min(Math.Max(0,extra),2L*CapLinks(shards));
+        (int)Math.Min(Math.Max(0, extra), 2L * Math.Max(0, shards));
     internal static int LinkBudget(int ml, int available, int meta, int shards, int baseCost=1) {
-        int paid = Math.Min(ml,available)-meta;
-        return paid<baseCost ? Math.Max(0,paid) : (int)Math.Min(int.MaxValue,paid+2L*CapLinks(shards));
+        long paid = (long)Math.Min(ml, available) - Math.Max(0, meta);
+        return paid < baseCost ? (int)Math.Max(0, paid) : (int)Math.Min(int.MaxValue, paid + 2L * Math.Max(0, shards));
     }
-    internal static int ChargedLinks(IList<int> charges, int activeLimit = MaxPowerLinkShards) {
-        int charged=0;
-        foreach(int uses in charges) if(uses>0 && ++charged>=CapLinks(activeLimit)) break;
-        return Math.Min(charged,CapLinks(activeLimit));
+    internal static int ChargedLinks(IList<int> charges) {
+        int charged = 0;
+        foreach (int uses in charges) if (uses > 0) charged++;
+        return charged;
     }
-    internal static bool SpendLinkCharges(IList<int> charges, int count, int daily, int activeLimit = MaxPowerLinkShards) {
-        if(count<0 || count>ChargedLinks(charges,activeLimit)) return false;
-        if(count==0)return true;
-        int limit=charges.Count;
+    internal static bool SpendLinkCharges(IList<int> charges, int count, int daily) {
+        if (count < 0 || count > ChargedLinks(charges) || (count > 0 && daily <= 0)) return false;
+        if (count == 0) return true;
         // Use each shard at most once per cast, favoring the fullest across all implants.
-        for(int uses=daily;uses>0&&count>0;uses--)
-            for(int i=0;i<limit&&count>0;i++)
-                if(charges[i]>=uses){charges[i]=-charges[i];count--;}
-        for(int i=0;i<limit;i++)
-            if(charges[i]<0)charges[i]=-charges[i]-1;
+        for (int uses = daily; uses > 0 && count > 0; uses--)
+            for (int i = 0; i < charges.Count && count > 0; i++)
+                if (charges[i] >= uses) { charges[i] = -charges[i]; count--; }
+        for (int i = 0; i < charges.Count; i++)
+            if (charges[i] < 0) charges[i] = -charges[i] - 1;
         return true;
     }
     public static bool TryPlan(PsionicSource source, PsionicPowerDefinition power, int extraPoints, out ManifestPlan plan) =>
@@ -93,7 +93,7 @@ internal static class PsionicManifesting {
     public static bool TryPlan(PsionicSource source, PsionicPowerDefinition power, PsionicCastOptions choice, out ManifestPlan plan, int metapsionicCapacity = 1) {
         plan = null;
         int extraPoints = choice.Extra;
-        if(choice.Overchannel is <0 or >4 || choice.LinkShards is < 0 or > MaxPowerLinkShards || choice.MetaCount > Math.Min(3,metapsionicCapacity))return false;
+        if(choice.Overchannel is <0 or >4 || choice.LinkShards < 0 || choice.MetaCount > Math.Min(3,metapsionicCapacity))return false;
         if(source!=null && choice.Overchannel>0)source=source with {ManifesterLevel=source.ManifesterLevel+choice.Overchannel};
         if (source == null || power == null || power.BaseCost <= 0 || extraPoints < 0
             || !source.KnownPowers.TryGetValue(power.Id, out var level) || level < 0

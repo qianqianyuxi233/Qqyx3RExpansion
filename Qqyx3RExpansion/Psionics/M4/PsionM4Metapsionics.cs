@@ -47,7 +47,11 @@ internal static class PsionM4Metapsionics {
         or "energy-wall" or "energy-trap" or "vigor" or "force-screen" or "inertial-armor" or "biofeedback"
         or "ultrablast";
     internal static bool QuickenSupports(string id) => id != null
-        && id is not ("cranial-deluge" or "temporal-acceleration" or "fission" or "fusion");
+        && id is not ("cranial-deluge" or "temporal-acceleration" or "fission" or "fusion"
+#if QQYX_3R_112
+            or PsionL10LegendaryDispel.Id
+#endif
+        );
 
     internal static bool Allows(AbilityData ability, string id, PsionicCastOptions choice) {
         var unit = ability.Caster?.Unit;

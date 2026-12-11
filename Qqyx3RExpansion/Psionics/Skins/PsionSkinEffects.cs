@@ -46,7 +46,7 @@ internal static class PsionSkinEffects {
         var armor = Buff("Armor", ArmorId, "Skin of Ectoplasmic Armor", "星质护甲灵皮",
             "Gain a +8 armor bonus to AC (does not stack with other armor bonuses). Maximum Dexterity bonus to AC +2, armor check penalty –6, arcane spell failure chance 25%.",
             "获得 +8 护甲 AC，不与其他护甲加值叠加。AC 的敏捷加值最高 +2，护甲检定减值 −6，奥术失败率 25%。",
-            "icon_inertial_armor.png")
+            "icon_skin_armor.png")
             .AddComponent(new QqyxEctoplasmicArmorBonuses())
             .AddComponent(new ArcaneSpellFailureIncrease { Bonus = 25, Universal = true });
         foreach (var skill in new[] { StatType.SkillAthletics, StatType.SkillMobility, StatType.SkillStealth, StatType.SkillThievery })
@@ -58,7 +58,7 @@ internal static class PsionSkinEffects {
         Celestial = Form(true, CelestialSmite);
         Fiend = Form(false, FiendSmite);
         Defender = Buff("Defender", DefenderId, "Skin of the Defender", "防御者外皮",
-            "Gain a +4 enhancement bonus to natural armor.", "获得 +4 天生护甲增强加值。", "icon_defensive_precognition.png")
+            "Gain a +4 enhancement bonus to natural armor.", "获得 +4 天生护甲增强加值。", "icon_skin_defender.png")
             .OnConfigure(bp => bp.m_Flags |= BlueprintBuff.Flags.StayOnDeath)
             .AddComponent(new AddStatBonus { Stat = StatType.AC, Descriptor = ModifierDescriptor.NaturalArmorEnhancement, Value = 4 })
             .Configure();
@@ -73,7 +73,7 @@ internal static class PsionSkinEffects {
             celestial
                 ? "持续 7 轮。获得 5/魔法伤害减免、强酸／寒冷／电击抗力 10 以及法术抗力 15（取最高值）。可准备一次近战斩邪。原规则的 60 英尺黑暗视觉在本作中没有战斗效果。"
                 : "持续 15 轮。获得 5/魔法伤害减免、寒冷／火焰抗力 10 以及法术抗力 15（取最高值）。可准备一次近战斩善。原规则的 60 英尺黑暗视觉在本作中没有战斗效果。",
-            "icon_planar_apotheosis.png")
+            celestial ? "icon_skin_celestial.png" : "icon_skin_fiend.png")
             .OnConfigure(bp => bp.IsClassFeature = true) // Do not rebuild a spent smite buff during respec.
             .AddComponent(new AddDamageResistancePhysical { Value = 5, BypassedByMagic = true })
             .AddComponent(new AddSpellResistance { Value = 15 })
@@ -101,7 +101,7 @@ internal static class PsionSkinEffects {
                           : "Ready your next normal melee attack. It deals +10 damage if it hits a good creature. A miss or a target of another alignment still uses up the smite.",
                 celestial ? "准备下一次普通近战攻击：命中邪恶生物时额外造成 10 点伤害。未命中或目标并非邪恶也会消耗本次斩击。"
                           : "准备下一次普通近战攻击：命中善良生物时额外造成 10 点伤害。未命中或目标并非善良也会消耗本次斩击。"))
-            .SetIcon(PsionPowers.RequireIcon("icon_offensive_precognition.png"))
+            .SetIcon(PsionPowers.RequireIcon(celestial ? "icon_skin_celestial_smite.png" : "icon_skin_fiend_smite.png"))
             .SetType(AbilityType.Special).SetRange(AbilityRange.Personal).SetCanTargetSelf(true)
             .SetActionType(UnitCommand.CommandType.Free)
             .AddComponent(new QqyxSkinSmiteRestriction { AgainstEvil = celestial })
@@ -162,11 +162,12 @@ public sealed class QqyxEctoplasmicArmorBonuses : UnitFactComponentDelegate<Qqyx
         try {
             // Owlcat tracks the enhancement of worn armor independently of base armor.
             // Discount it here so +8 competes against the total worn Armor bonus, not its base only.
+            // The native stat returns null when the descriptor has no modifiers.
             int enhancement = ac.GetModifiers(ModifierDescriptor.ArmorEnhancement)
-                .Select(m => m.ModValue).DefaultIfEmpty().Max();
+                ?.Select(m => m.ModValue).DefaultIfEmpty().Max() ?? 0;
             int desired = Math.Max(0, 8 - Math.Max(0, enhancement));
             int currently = ac.GetModifiers(ModifierDescriptor.Armor)
-                .Where(m => m.Source == Fact).Select(m => m.ModValue).DefaultIfEmpty().Max();
+                ?.Where(m => m.Source == Fact).Select(m => m.ModValue).DefaultIfEmpty().Max() ?? 0;
             if (desired == currently) return;
             ac.RemoveModifiersFrom(Runtime);
             if (desired > 0) ac.AddModifierUnique(desired, Runtime, ModifierDescriptor.Armor);

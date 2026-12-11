@@ -103,6 +103,15 @@ internal static class PsionicHarmonyPatches {
     internal static bool TryGetPlan(AbilityExecutionContext context, out ManifestPlan plan)
         => Delivered.TryGetValue(context, out plan);
 
+#if QQYX_3R_112
+    internal static void SettleCountered(UnitUseAbility command,AbilityExecutionContext context) {
+        if(Active.TryGetValue(command,out var transaction) && transaction.Commit(PsionicOutcome.Countered)) {
+            Trace($"Committed {transaction.Plan.TotalCost} after counterspell");
+            PsionM4Overchannel.Pay(context,transaction.Plan);
+        }
+    }
+#endif
+
     private static bool IsPower(AbilityData ability) => PsionicAbilityAdapter.Mark(ability) != null;
 
     private static void Trace(string message) {

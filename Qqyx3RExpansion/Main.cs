@@ -56,6 +56,8 @@ public static class Main {
         GUILayout.Space(4);
         GUILayout.Label("　改动会在下次启动游戏时生效。");
 
+        IndependentUiPreferences.DrawSettings(ModSettings);
+
         Psionics.PsionicsEngine.DrawDiagnostics();
 #if QQYX_TRAINING_DUMMY
         TrainingDummy.DrawGUI();
@@ -139,6 +141,9 @@ public static class Main {
                 // ⚠ 卷宗学者必须放在**最后**：它注册时会把 8 张神术表合并成一张「卷宗表」
                 //    （SpellListConfigurator.New 的一次性快照）。若排在前面，
                 //    之后注册的法术就进不了卷宗学者的法术书。
+#if QQYX_3R_112
+                ConfigureSafely("Anyspell in the Magic domain", Anyspell.Configure);
+#endif
                 ConfigureSafely("卷宗学者", Archivist.Configure);
 
                 // 武士 是新的基础职业：先建拔刀术专长与拔刀术，再建职业本体。
@@ -175,6 +180,16 @@ public static class Main {
                 ConfigureSafely("PsionL4EmpathicFeedback", Psionics.PsionL4EmpathicFeedback.Configure);
                 ConfigureSafely("PsionL3HeavyEarth", Psionics.PsionL3HeavyEarth.Configure);
                 ConfigureSafely("PsionL4Backfill", Psionics.PsionL4Backfill.Configure);
+#if QQYX_3R_112
+                ConfigureSafely("反应法术", Reactions.ReactionSpells.Configure);
+                ConfigureSafely("高等镜影术", Reactions.ReactionGreaterMirrorImage.Configure);
+                ConfigureSafely("阴影斗篷", Reactions.ReactionShadowCloak.Configure);
+                ConfigureSafely("Counterspell and Battlemagic Perception", Counterspells.CounterspellContent.Configure);
+                ConfigureSafely("Ring of Spell-Battle", Reactions.ReactionSpellBattleRing.Configure);
+                ConfigureSafely("Belt of Battle", BeltOfBattle.Configure);
+                ConfigureSafely("3R Polymorph", Polymorph3R.ThreeRPolymorphSpells.Configure);
+                ConfigureSafely("3R Transfer Forms", Polymorph3R.ThreeRShapeRuntime.ConfigureTransfer);
+#endif
                 ConfigureSafely("M3 一级目录校验", Psionics.PsionLearning.VerifyFirstRankRegistration);
                 ConfigureSafely("PsionL3Attack", Psionics.PsionL3Attack.Configure);
                 ConfigureSafely("PsionL3Buffs", Psionics.PsionL3Buffs.Configure);
@@ -199,6 +214,9 @@ public static class Main {
                     ConfigureSafely("PsionL5StandardProbe", Psionics.PsionL5StandardProbe.Configure);
 #endif
                 ConfigureSafely("PsionLHigh", Psionics.PsionLHigh.Configure);
+#if QQYX_3R_112
+                ConfigureSafely("Arcane Time Stop", ArcaneTimeStop.Configure);
+#endif
                 ConfigureSafely("PsionKalashtarRace", Psionics.PsionKalashtarRace.Configure);
                 ConfigureSafely("PsionPowerLink", Psionics.PsionPowerLink.Configure);
                 ConfigureSafely("PsionSkins", Psionics.PsionSkins.Configure);
@@ -208,6 +226,9 @@ public static class Main {
                 ConfigureSafely("心灵术士", Psionics.PsionClass.Configure);
                 ConfigureSafely("PsionAzataMerge", Psionics.PsionAzataMerge.Configure);
                 ConfigureSafely("PsionMythicAbilities", Psionics.PsionMythicAbilities.Configure);
+#if QQYX_3R_112
+                ConfigureSafely("Bubble Buffs psionic compatibility", Psionics.PsionicAutoBuffBubble.Configure);
+#endif
 
                 // ⚠ 缺陷必须放在**所有专长注册之后**：它会把
                 //   BasicFeatSelection.AllFeatures 快照复制成「缺陷补偿专长」池，
@@ -224,6 +245,9 @@ public static class Main {
                 ApplyDelayedBlueprints();
                 // 等全部法术入表，再扫描哪些法术可以选衰败汲取。
                 ConfigureSafely("衰败汲取法术适用性", FellDrain.OpenOnDamageSpells);
+#if QQYX_3R_112
+                ConfigureSafely("3R Scroll merchants", ThreeRScrollVendor.Configure);
+#endif
 
             } catch (Exception e) {
                 Log.Log(string.Concat("Failed to initialize.", e));

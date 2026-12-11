@@ -20,7 +20,7 @@ internal sealed partial class PsionHud {
 
     internal static bool BlocksWorldPointer() {
         var hud = instance;
-        if (hud == null || hud.root == null || !hud.root.gameObject.activeInHierarchy || !Application.isFocused
+        if (!IndependentUiPreferences.Visible || hud == null || hud.root == null || !hud.root.gameObject.activeInHierarchy || !Application.isFocused
             || hud.raycaster == null || !hud.raycaster.isActiveAndEnabled || !InPlay(Game.Instance)) return false;
         Vector2 mouse = Input.mousePosition;
         int frame = Time.frameCount;

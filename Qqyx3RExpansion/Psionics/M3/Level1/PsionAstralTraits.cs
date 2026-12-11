@@ -21,6 +21,7 @@ internal static partial class PsionAstralTraits {
     private const string CleaveFeat = "d809b6c4ff2aaff4fa70d712a70f7d7b";
     private const string MobilityFeat = "2a6091b97ad940943b46262600eaeaeb";
     private const string PowerAttackFeat = "9972f33f977fc724c838e59641b2fca5";
+    private const string OutflankFeat = "422dab7309e1ad343935f33a4d6e9f11";
     private const string GhostWingsBuff = "bd6980649fd60fa4085c34aa74ac47f2";
 
     internal static BlueprintComponent[] Passive(string id, int hd, int baseDr) => id switch {
@@ -39,6 +40,7 @@ internal static partial class PsionAstralTraits {
         "heal" => new BlueprintComponent[] { new QqyxAstralPositiveFastHealing() },
         "heavy-deflection" => Deflection(4),
         "improved-hide" => HitPoints(15),
+        "outflank" => Feat(OutflankFeat),
         "muscle" => Stat(StatType.Strength, 4, ModifierDescriptor.UntypedStackable),
         "blindsight" => new BlueprintComponent[] { new Blindsense { Range = 60.Feet(), Blindsight = true } },
         "extra-hide" => HitPoints(30),

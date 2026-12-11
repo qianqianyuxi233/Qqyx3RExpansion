@@ -21,7 +21,7 @@ internal static class PsionL4Choices {
             "time-hop-mass" => e==0 && m<60,
             PsionL5Feedback.Id => e==0 && PsionL5Feedback.Format(m),
             Door or Planar => m<=1 && e is 0 or 6,
-            Morph => m<3 && e==0,
+            Morph => m<PsionL4Utility.FormCount && e==0,
             Mindwipe => m<=e/3 && (e-3*m)%2==0,
             Dominate => m<=11 && e>=DominateFixed(m) && (e-DominateFixed(m))%2==0,
             Bonds or Twist => Size(m)<=4 && e%2==0 && Size(m)+Second(m)<=e/2,

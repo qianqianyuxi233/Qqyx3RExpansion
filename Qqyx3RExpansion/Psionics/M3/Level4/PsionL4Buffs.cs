@@ -32,6 +32,9 @@ using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.Utility;
 using Newtonsoft.Json;
 using UnityEngine;
+#if QQYX_3R_112
+using Qqyx3RExpansion.Reactions;
+#endif
 
 namespace Qqyx3RExpansion.Psionics;
 
@@ -136,10 +139,27 @@ internal static class PsionL4Buffs {
             .SetType(AbilityType.Special).SetActionType(UnitCommand.CommandType.Free)
             .AddComponent(new QqyxPlanarSmiteRestriction())
             .AddComponent(Actions(new QqyxArmPlanarSmite())).Configure();
-        Apply(Fortress, Ability(Fortress, FortressBlueprint, "Intellect Fortress", "智力堡垒",
-            "For 1 round, you and allies within 20 feet take half HP and ability damage from spells, psionics and spell-like abilities subject to resistance. Halving applies before DR and energy resistance. Every extra PP adds a round. Use a swift action on your own turn, not a reaction.",
-            "持续 1 轮，使自身及 20 英尺内盟友承受可被法抗抵抗的法术、灵能与类法术时，生命值和属性伤害减半，先于伤害减免及能量抗力结算。每多投入 1 PP 延长 1 轮。只能在自己的回合以迅捷动作使用。",
-            fortressIcon).SetActionType(UnitCommand.CommandType.Swift)).Configure();
+        const string fortressEn = "Psychokinesis. For 1 round, you and allies within 20 feet take half hit point damage and ability score damage from spells and spell-like abilities that allow spell resistance, including equivalent psionic powers. Halve the damage before other reductions. Each extra PP adds 1 round.";
+        const string fortressZh = "心灵转化系。持续 1 轮。你和 20 英尺内的盟友受到可被法抗抵抗的法术、类法术或等效灵能造成的生命值伤害和属性伤害减半，先于其他伤害减免结算。每多投入 1 PP，延长 1 轮。";
+#if QQYX_3R_112
+        string fortressTimingEn = " Use an immediate action; outside your turn it uses your next turn's swift action.";
+        string fortressTimingZh = "以立即动作使用；在回合外使用时，占用你下回合的迅捷动作。";
+#else
+        string fortressTimingEn = " Use a swift action on your own turn.";
+        string fortressTimingZh = "以自己回合的迅捷动作使用。";
+#endif
+        var fortress = Apply(Fortress, Ability(Fortress, FortressBlueprint, "Intellect Fortress", "智力堡垒",
+            fortressEn + fortressTimingEn, fortressZh + fortressTimingZh, fortressIcon).SetActionType(UnitCommand.CommandType.Swift));
+#if QQYX_3R_112
+        fortress.AddComponent(new ReactionAbilityProfile {
+            Budget = ReactionActionBudget.Invoke, UsesSwiftDebt = true, AllowOnOwnTurn = true,
+            FixedTriggers = true, SupportedTriggers = ReactionTrigger.EnemySpell,
+            FixedTriggerText = PsionClass.L("intellect-fortress.reaction.trigger",
+                "An enemy's identifiable damaging magic allows spell resistance and would affect you or an ally within 20 feet.",
+                "可确认敌方的伤害性魔法允许法抗，且会波及你或你周围 20 英尺内的盟友。"),
+        }).AddComponent(new IntellectFortressReactionFilter());
+#endif
+        fortress.Configure();
         Ready = true;
     }
 
@@ -159,7 +179,7 @@ internal static class PsionL4Buffs {
             .SetDescription(PsionLearning.Description(key, enDesc, zhDesc))
             .SetIcon(PsionPowers.RequireIcon(icon)).SetType(AbilityType.SpellLike)
             .SetActionType(UnitCommand.CommandType.Standard).SetRange(AbilityRange.Personal).SetCanTargetSelf(true)
-            .OnConfigure(bp => { bp.SpellResistance = false; bp.m_AutoUseIsForbidden = true; });
+            .OnConfigure(bp => { bp.SpellResistance = key == Fortress; bp.m_AutoUseIsForbidden = true; });
     private static AbilityConfigurator Apply(string id, AbilityConfigurator b, int fixedExtra = 0) => b
         .AddComponent(new PsionicAbilityComponent { SourceId = PsionClass.Source, PowerId = id, Dynamic = true, FixedExtraPoints = fixedExtra })
         .AddComponent(Actions(new QqyxApplyL4Support()));
@@ -362,21 +382,29 @@ public sealed class QqyxAdaptationGlowVisual : UnitFactComponentDelegate, ITickE
 [HarmonyPatch]
 internal static class QqyxL4SupportDamage {
     [ThreadStatic] private static int nativePitFallDepth;
-    private static bool Covered(UnitEntityData target) {
-        if (target == null || target.State.IsDead) return false;
+    internal static bool WouldProtect(UnitEntityData source, UnitEntityData target) =>
+        source is { IsInGame: true } && target is { IsInGame: true }
+        && !source.State.IsDead && !target.State.IsDead
+        && (source == target || source.IsAlly(target)
+            && source.DistanceTo(target) <= 20.Feet().Meters && source.HasLOS(target));
+
+    internal static bool Covered(UnitEntityData target) {
+        if (target == null || !target.IsInGame || target.State.IsDead) return false;
         if (PsionL4Buffs.Has(target, PsionL4Buffs.FortressBuff)) return true;
         var units = Game.Instance?.State?.Units;
-        return units != null && units.Any(source => source != target && !source.State.IsDead && source.IsInGame
-            && source.DistanceTo(target) <= 20.Feet().Meters && source.IsAlly(target)
-            && PsionL4Buffs.Has(source, PsionL4Buffs.FortressBuff) && source.HasLOS(target));
+        return units != null && units.Any(source => source != target && WouldProtect(source, target)
+            && PsionL4Buffs.Has(source, PsionL4Buffs.FortressBuff));
     }
 
-    private static bool AllowsResistance(RuleReason reason) {
+    internal static bool AllowsResistance(BlueprintAbility source) =>
+        source?.SpellResistance == true && source.Type is AbilityType.Spell or AbilityType.SpellLike;
+
+    private static bool AllowsResistance(RuleReason reason, BlueprintAbility explicitSource = null) {
         if (reason?.Fact is ItemEnchantment && reason.Ability == null) return false;
-        var source = reason?.Ability?.Blueprint ?? reason?.Context?.SourceAbility;
-        return source?.SpellResistance == true && source.Type is AbilityType.Spell or AbilityType.SpellLike;
+        // Projectile spell attacks can preserve weapon reason metadata even when their native
+        // damage action separately identifies the actual spell. Prefer that explicit source.
+        return AllowsResistance(explicitSource ?? reason?.Ability?.Blueprint ?? reason?.Context?.SourceAbility);
     }
-
     [HarmonyPatch(typeof(RuleCalculateDamage), nameof(RuleCalculateDamage.OnTrigger)), HarmonyTranspiler]
     private static IEnumerable<CodeInstruction> ScaleBeforeDr(IEnumerable<CodeInstruction> instructions) {
         var code = instructions.ToList();
@@ -393,7 +421,7 @@ internal static class QqyxL4SupportDamage {
     private static void ApplyBeforeDr(RuleCalculateDamage evt) {
         if (!PsionL4Buffs.Ready) return;
         var parent = evt.ParentRule;
-        bool fortress = AllowsResistance(parent.Reason) && Covered(evt.Target);
+        bool fortress = AllowsResistance(parent.Reason, parent.SourceAbility) && Covered(evt.Target);
         bool fall = nativePitFallDepth > 0 && PsionL4Buffs.Has(evt.Target, PsionL4Buffs.InertialBuff);
         bool crystal = PsionL4Buffs.Has(evt.Target, PsionL5Body.BodyBuff);
         if (!fortress && !fall && !crystal) return;
@@ -458,4 +486,3 @@ internal static class QqyxL4SupportDamage {
         finally { nativePitFallDepth--; }
     }
 }
-

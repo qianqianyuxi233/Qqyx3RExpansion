@@ -1,7 +1,7 @@
 namespace Qqyx3RExpansion.Psionics;
 
 internal enum PsionicSettlement { Pending, Released, Committed, Failed }
-internal enum PsionicOutcome { Cancelled, InvalidTarget, ConcentrationFailed, Delivered, Interrupted, Exception }
+internal enum PsionicOutcome { Cancelled, InvalidTarget, ConcentrationFailed, Delivered, Interrupted, Exception, Countered }
 
 internal sealed class PsionicResourceTransaction {
     private readonly UnitPartPsionicPool pool;

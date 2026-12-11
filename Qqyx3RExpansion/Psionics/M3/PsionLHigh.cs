@@ -8,6 +8,10 @@ internal static class PsionLHigh {
         new(PsionL10.Iron, PsionL10.IronBlueprint, "Iron Defense", "铁壁防御", 10, 19, 2),
         new(PsionL10.Destruction, PsionL10.DestructionBlueprint, "Absolute Destruction", "绝对毁灭", 10, 19, 1),
         new(PsionL10.Slash, PsionL10.SlashBlueprint, "Thousand-Thought Slaughter Field", "千念斩域", 10, 19, 1),
+#if QQYX_3R_112
+        new(PsionL10LegendaryDispel.Id,PsionL10LegendaryDispel.Blueprint,PsionL10LegendaryDispel.NameEn,
+            PsionL10LegendaryDispel.NameZh,10,PsionL10.BaseCost,1),
+#endif
     };
 
     // Group by ownership, never by a global display sort. Catalog order remains stable.
@@ -24,6 +28,9 @@ internal static class PsionLHigh {
         ConfigureGroup("eighth",PsionL8.Configure);
         ConfigureGroup("ninth",PsionL9.Configure);
         ConfigureGroup("tenth",PsionL10.Configure);
+#if QQYX_3R_112
+        ConfigureGroup("legendary dispel",PsionL10LegendaryDispel.Configure);
+#endif
         var missing=Powers.Where(p=>!p.TryAbility(out _)).Select(p=>p.Id).ToArray();
         if(missing.Length>0) throw new InvalidOperationException("Unregistered high rank powers: "+string.Join(", ",missing));
         if(Powers.Any(p=>p.Rank is <6 or >10 || p.Cost!=2*p.Rank-1)
@@ -45,6 +52,9 @@ internal static class PsionLHigh {
             7=>PsionL7.ValidTarget(plan,caster,target),
             8=>PsionL8.ValidTarget(plan,caster,target),
             9=>PsionL9.ValidTarget(plan,caster,target),
+#if QQYX_3R_112
+            10 when plan.Power.Id==PsionL10LegendaryDispel.Id=>PsionL10LegendaryDispel.ValidTarget(plan,caster,target),
+#endif
             10=>PsionL10.ValidTarget(plan,caster,target),
             _=>false,
         };
@@ -55,6 +65,9 @@ internal static class PsionLHigh {
         "tornado-blast"=>400+40*ml,
         PsionL10.Destruction=>PsionL10.LongRange(ml),
         PsionL10.Slash=>PsionL10.SlashRange,
+#if QQYX_3R_112
+        PsionL10LegendaryDispel.Id=>PsionL10LegendaryDispel.RangeFeet(ml),
+#endif
         "stygian-bolt"=>120,
         _=>null,
     };

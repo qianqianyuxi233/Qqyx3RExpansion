@@ -286,6 +286,17 @@ internal static class Archivist {
             }
         }
 
+#if QQYX_3R_112
+        // Inherit the Magic domain when the player includes domain spells, even
+        // if BlueprintCore defers populating native spell-list components.
+        if (withDomain) {
+            if (Anyspell.OrdinarySpell is { } ordinary && seen.Add(ordinary.AssetGuid.ToString()))
+                byLevel[3].Add(ordinary.ToReference<BlueprintAbilityReference>());
+            if (Anyspell.GreaterSpell is { } greater && seen.Add(greater.AssetGuid.ToString()))
+                byLevel[6].Add(greater.ToReference<BlueprintAbilityReference>());
+        }
+#endif
+
         var spellsByLevel = new SpellLevelList[10];
         int total = 0;
         for (int lvl = 0; lvl <= 9; lvl++) {

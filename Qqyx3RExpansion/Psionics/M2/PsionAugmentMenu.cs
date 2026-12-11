@@ -38,6 +38,9 @@ internal static class PsionAugmentMenu {
         if (unit != null) Choices.TryGetValue(unit, out choices);
         int menu = 0;
         bool set=choices!=null && choices.Menus.TryGetValue(powerId,out menu);
+#if QQYX_3R_112
+        if (!set && powerId==PsionL4Choices.Morph) menu=-1;
+#endif
         if(!set && powerId==PsionL4Choices.Planar && unit!=null && !PsionL4Buffs.ValidPlanar(unit,0)
             && PsionL4Buffs.ValidPlanar(unit,1)) menu=1;
         if (powerId == PsionL2Choices.Animal) return new PsionicCastOptions(PsionL2Choices.AnimalExtra(menu == 0 ? 1 : menu), menu == 0 ? 1 : menu);
@@ -56,6 +59,16 @@ internal static class PsionAugmentMenu {
         return new PsionicCastOptions(power != null && pool != null ? Math.Min(stored, MaximumExtra(unit, pool, power)) : 0);
     }
 
+#if QQYX_3R_112
+    internal static bool ChooseMetamorphosisForm(UnitEntityData unit,UnitPartPsionicPool pool,int form) {
+        if(unit==null || pool?.KnownFor(unit).ContainsKey(PsionL4Choices.Morph)!=true
+            || !PsionL4Utility.FormUnlocked(unit,form)) return false;
+        var choices=Choices.GetOrCreateValue(unit);
+        choices.Menus[PsionL4Choices.Morph]=form;
+        return true;
+    }
+#endif
+
     internal static bool CanNudgeL4(UnitEntityData unit,UnitPartPsionicPool pool,PsionLearning.Power power,int axis,int direction) {
         if(unit==null||pool==null||!PsionL4Choices.HasPanel(power.Id)||!pool.KnownFor(unit).ContainsKey(power.Id)) return false;
         var old=Selection(unit,power.Id);
@@ -64,7 +77,7 @@ internal static class PsionAugmentMenu {
         if(power.Id=="time-hop-mass" && next.MenuOption>=PsionClass.ManifestingLevel(unit))return false;
         if(power.Id==PsionL5Feedback.Id && !PsionL5Feedback.Valid(unit,PsionClass.ManifestingLevel(unit),next.MenuOption,true)) return false;
         if(power.Id==PsionL4Choices.Planar && !PsionL4Buffs.ValidPlanar(unit,next.MenuOption)) return false;
-        if(power.Id==PsionL4Choices.Morph && next.MenuOption==2 && PsionClass.ManifestingLevel(unit)<14) return false;
+        if(power.Id==PsionL4Choices.Morph && direction>0 && PsionL4Utility.FormHitDice(next.MenuOption)>Math.Min(15,PsionClass.ManifestingLevel(unit))) return false;
         return next.Extra<=old.Extra || power.Cost+next.Extra<=Budget(unit,pool,power.Id);
     }
 

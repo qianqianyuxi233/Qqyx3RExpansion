@@ -6,7 +6,8 @@
 		<TargetFramework>net481</TargetFramework>
 		<AssemblyName>Qqyx3RExpansion</AssemblyName>
 		<Description>qqyx's 3.5 Rules Expansion</Description>
-		<Version>1.1.1.0</Version>
+		<Version>1.1.2.0</Version>
+		<DefineConstants>$(DefineConstants);QQYX_3R_112</DefineConstants>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<LangVersion>latest</LangVersion>
 		<RootNamespace>Qqyx3RExpansion</RootNamespace>
@@ -41,6 +42,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<None Update="Info.json;LocalizedStrings.json;Assets\**\*.png;Assets\**\*.jpg" CopyToOutputDirectory="PreserveNewest" />
+		<EmbeddedResource Include="Assets\Models\AstralConstruct.acmesh" LogicalName="Qqyx3RExpansion.AstralConstruct.acmesh" />
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />

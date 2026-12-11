@@ -28,6 +28,9 @@ using Kingmaker.UnitLogic.Mechanics.Actions;
 using Kingmaker.UnitLogic.Parts;
 using Kingmaker.Utility;
 using UnityEngine;
+#if QQYX_3R_112
+using Qqyx3RExpansion.Reactions;
+#endif
 
 namespace Qqyx3RExpansion.Psionics;
 
@@ -104,8 +107,13 @@ internal static partial class PsionL6Support {
     }
 
     private static void ConfigureEnergy() {
-        const string en = "Become immune to the chosen energy for 1 round per ML. This swift activation is not an out-of-turn reaction.";
-        const string zh = "免疫所选能量，每 ML 持续 1 轮。只可用迅捷动作开启，不是回合外反应。";
+#if QQYX_3R_112
+        const string en = "Psychometabolism. Personal; 11 PP. Become immune to cold, electricity, fire or sonic damage for 1 round per ML. Use on your turn or react to identifiable hostile energy magic targeting you or a circular blast that would reach you. An out-of-turn use consumes the next turn's swift action.";
+        const string zh = "心灵自塑系；自身；11 PP。选择免疫寒冷、电击、火焰或音波伤害，持续每 ML 1 轮。可在自己回合使用，也可在敌方以能确认能量类型的法术类效果直接指定你为目标、或把你罩进圆形范围时立即反应；回合外使用占用你下回合的迅捷动作。";
+#else
+        const string en = "Psychometabolism. Personal; 11 PP. Become immune to cold, electricity, fire or sonic damage for 1 round per ML. Use a swift action on your turn.";
+        const string zh = "心灵自塑系；自身；11 PP。选择免疫寒冷、电击、火焰或音波伤害，持续每 ML 1 轮。以自己回合的迅捷动作使用。";
+#endif
         var ids = new[] { Prefix + "6201", Prefix + "6202", Prefix + "6203", Prefix + "6204" };
         var names = new[] { "Cold", "Electricity", "Fire", "Sonic" };
         var chinese = new[] { "寒冷", "电击", "火焰", "音波" };
@@ -118,12 +126,23 @@ internal static partial class PsionL6Support {
                 .SetDisplayName(PsionClass.L(token + ".buff", "Immune to " + names[i], "免疫" + chinese[i]))
                 .SetIcon(icon).OnConfigure(bp => bp.Stacking = StackingType.Replace)
                 .AddComponent(new AddEnergyImmunity { Type = kinds[i] }).Configure();
-            PsionL4Attack.Ability(token, ids[i], "Mind over Energy · " + names[i], "免疫能量·" + chinese[i],
+            var variant = PsionL4Attack.Ability(token, ids[i], "Mind over Energy · " + names[i], "免疫能量·" + chinese[i],
                     en, zh, icon, AbilityRange.Personal, false, UnitCommand.CommandType.Swift)
                 .SetCanTargetSelf(true).OnConfigure(bp => bp.m_Parent = BlueprintTool.GetRef<BlueprintAbilityReference>(EnergyBp))
                 .AddComponent(PsionL4Attack.Mark(Energy))
-                .AddComponent(new PsionL6SupportAbilityRestriction { Id = Energy })
-                .AddComponent(PsionL4Attack.Run(new PsionL6SupportAction { Id = Energy, Buff = buffs[i], Remove = buffs })).Configure();
+                .AddComponent(PsionL4Attack.Run(new PsionL6SupportAction { Id = Energy, Buff = buffs[i], Remove = buffs }));
+#if QQYX_3R_112
+            variant.AddComponent(new ReactionAbilityProfile {
+                Budget = ReactionActionBudget.Invoke, UsesSwiftDebt = true, FixedTriggers = true,
+                SupportedTriggers = ReactionTrigger.EnemySpell, AllowOnOwnTurn = true,
+                FixedTriggerText = PsionClass.L("mind-over-energy.reaction.trigger",
+                    "Hostile magic of a matching energy directly targets you or includes you in a circular blast.",
+                    "敌方使用对应能量的魔法直接指定你，或其圆形范围实际覆盖你。"),
+            }).AddComponent(new MindOverEnergyReactionFilter { Energy = kinds[i] });
+#else
+            variant.AddComponent(new PsionL6SupportAbilityRestriction { Id = Energy });
+#endif
+            variant.Configure();
         }
         Ability(Energy, en, zh, AbilityRange.Personal, false, UnitCommand.CommandType.Swift).SetCanTargetSelf(true)
             .AddComponent(new AbilityVariants { m_Variants = ids.Select(BlueprintTool.GetRef<BlueprintAbilityReference>).ToArray() }).Configure();

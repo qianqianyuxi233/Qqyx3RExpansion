@@ -20,6 +20,7 @@ using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Abilities.Components.TargetCheckers;
 using Kingmaker.UnitLogic.Buffs;
 using Kingmaker.UnitLogic.Buffs.Blueprints;
+using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Commands.Base;
 using Kingmaker.UnitLogic.FactLogic;
 using Kingmaker.UnitLogic.Mechanics.Actions;
@@ -29,6 +30,10 @@ using Kingmaker.View;
 using TurnBased.Controllers;
 using UnityEngine;
 
+#if QQYX_3R_112
+using Qqyx3RExpansion.Polymorph3R;
+#endif
+
 namespace Qqyx3RExpansion.Psionics;
 
 internal static class PsionL4Utility {
@@ -36,8 +41,10 @@ internal static class PsionL4Utility {
         Dismissal = "dismissal-psionic", Morph = "metamorphosis";
     internal const string DoorBlueprint = "581c3c277df544d8bcada0557a577d1e", AnchorBlueprint = "f08c6193563c4f9793fed2994a59b7f0",
         DismissalBlueprint = "27a860cfe44f4417a332a92a622a8c48", MorphBlueprint = "3603dcc3747d4f17aeba14ea0a9c9289";
-    private const string DoorLock = "174abe1ae9ce4ba4a478023d562ceaaf", AnchorBuff = "c099cc44db9a4df18cf471037abba4a3",
-        RevertForm = "2f53c5a1c01047a5a8d93404927cdafd";
+    private const string DoorLock = "174abe1ae9ce4ba4a478023d562ceaaf", AnchorBuff = "c099cc44db9a4df18cf471037abba4a3";
+    internal const string RevertForm = "2f53c5a1c01047a5a8d93404927cdafd";
+    // Keep every stable blueprint loadable while this experimental family is unavailable.
+    internal static bool MetamorphosisEnabled => false;
     private const string NativeDoor = "5bdc37e4acfa209408334326076a43bc", NativeAnchorBuff = "e68d6527396a4383b4600f56fe7aa201",
         NativeDismissal = "95f7cdcec94e293489a85afdf5af1fd7", Extraplanar = "136fa0343d5b4b348bdaa05d83408db3",
         AnchorRay = "fe47a7660448bc54289823b07547bbe8", RayWeapon = "f6ef95b1f7bb52b408a5b345a330ffe8";
@@ -49,8 +56,38 @@ internal static class PsionL4Utility {
         new("Smilodon", "剑齿虎", 14, "49a77c5c5266c42429f7afbb038ada60", "907748deed8d458eaab4dbbf17e3bde2"),
     };
 
+#if QQYX_3R_112
+    private static ThreeRFormSpec SharedForm(int index) =>
+        index >= 0 && index < ThreeRShapeRuntime.ManifestForms.Length ? ThreeRShapeRuntime.ManifestForms[index] : null;
+    internal static int FormCount => ThreeRShapeRuntime.ManifestForms.Length;
+    internal static bool FormVisible(UnitEntityData unit,int index) =>
+        SharedForm(index) is { } form && ThreeRTransferForms.CanSee(unit,form);
+    internal static int FormCap(UnitEntityData unit) => unit==null ? 0 : Math.Min(15,PsionClass.ManifestingLevel(unit));
+    internal static bool FormUnlocked(UnitEntityData unit,int index) =>
+        SharedForm(index) is { } form && FormVisible(unit,index) && form.HD<=FormCap(unit);
+    internal static int FormHitDice(int index) => SharedForm(index)?.HD ?? int.MaxValue;
+    internal static string FormOptionText(int index) {
+        var form = SharedForm(index);
+        if (form == null) return PsionClass.Text("Choose a form", "选择形态");
+        return PsionClass.Text(form.En, form.Zh) + $" · {form.HD} HD · {form.Strength}/{form.Dexterity}/{form.Constitution} · "
+            + PsionClass.Text("NA ", "天防 ") + form.NaturalArmor + ThreeRTransferForms.MenuSuffix(form);
+    }
+    private static bool ValidMorph(UnitEntityData caster, UnitEntityData unit, int ml, int menu) =>
+        unit == caster && !Mounted(caster)
+        && ThreeRShapeRuntime.MayUse(ThreeRShapeTier.Metamorphosis, SharedForm(menu), caster, unit, ml);
+    internal static void ApplySharedMorph(AbilityExecutionContext context, UnitEntityData unit, ManifestPlan plan) {
+        ThreeRShapeRuntime.Apply(ThreeRShapeTier.Metamorphosis, SharedForm(plan.MenuOption), context, unit,
+            TimeSpan.FromMinutes(plan.Source.ManifesterLevel));
+    }
+#else
     internal static int FormCount => Forms.Length;
     internal static int FormHitDice(int index) => index >= 0 && index < Forms.Length ? Forms[index].HD : int.MaxValue;
+    internal static string FormOptionText(int index) => index >= 0 && index < Forms.Length
+        ? PsionClass.Text(Forms[index].En, Forms[index].Zh) + $" · {Forms[index].HD} HD"
+        : PsionClass.Text("Choose a form", "选择形态");
+    private static bool ValidMorph(UnitEntityData caster, UnitEntityData unit, int ml, int menu) =>
+        unit == caster && !Mounted(caster) && FormHitDice(menu) <= Math.Min(15, ml);
+#endif
     private static T Copy<T>(T original) where T : BlueprintComponent =>
         (T)AccessTools.Method(typeof(object), "MemberwiseClone").Invoke(original, null);
 
@@ -149,11 +186,19 @@ internal static class PsionL4Utility {
             buff.Configure();
         }
         Ability(Morph, MorphBlueprint, "Metamorphosis", "超态变化",
+#if QQYX_3R_112
+                "Open the psionics panel and explicitly select any unlocked form before using the ability. Lasts 1 minute per ML. The form cannot exceed your ML or 15 HD. It replaces physical ability scores and grants the selected form's armor, movement and attacks, while keeping your mental scores and manifesting. Taking form restores 1 HP per character HD once. You can end the effect early.",
+                "显能前先在灵能面板主动选取任何已解锁形态。持续每 ML 1 分钟。形态 HD 不得超过 ML 或 15 HD。替换肉体属性并获得所选形态的天生防御、移动和攻击；心智属性和显能能力保留。变身时一次性恢复每角色 HD 1 点生命值。可提前解除。",
+#else
                 "Assume a selected creature shape for 1 minute per ML: wolf (2 HD), leopard (3 HD), or smilodon (14 HD). The shape cannot exceed your ML or 15 HD. Retain mental scores and manifesting; gain the chosen form's physical bonuses and attacks. Your equipment returns when the form ends. On taking form regain as many hit points as a night's natural rest. You may end the form early.",
                 "每显能等级持续 1 分钟。可变为狼（2 HD）、豹（3 HD）或剑齿虎（14 HD）；形态生命骰不超过 ML，且最多 15。保留精神属性和显能能力，获得所选形态的肉体加值及攻击。形态解除后恢复原有装备。变形时恢复一次自然过夜休息所得生命。可主动解除。",
+#endif
                 AbilityRange.Personal, morphIcon)
             .SetCanTargetSelf(true).SetSpellDescriptor(SpellDescriptor.Polymorph)
-            .OnConfigure(bp => bp.LocalizedDuration = PsionClass.L(Morph + ".Duration", "1 minute per ML", "每显能等级 1 分钟"))
+            .OnConfigure(bp => {
+                bp.Hidden = !MetamorphosisEnabled;
+                bp.LocalizedDuration = PsionClass.L(Morph + ".Duration", "1 minute per ML", "每显能等级 1 分钟");
+            })
             .Configure();
     }
 
@@ -190,7 +235,7 @@ internal static class PsionL4Utility {
             Door => menu is 0 or 1 && ValidDoor(caster, target, ml),
             Anchor => Living(unit) && InRange(caster, unit, 100 + ml * 10),
             Dismissal => DismissalTarget(caster, unit) && InRange(caster, unit, 25 + 5 * (ml / 2)),
-            Morph => unit == caster && !Mounted(caster) && FormHitDice(menu) <= Math.Min(15, ml),
+            Morph => MetamorphosisEnabled && ValidMorph(caster, unit, ml, menu),
             _ => false,
         };
     }
@@ -240,11 +285,13 @@ internal static class PsionL4Utility {
         } else if (plan.Power.Id == Door) {
             if (target is { IsInCombat: true })
                 target.Descriptor.AddBuff(BlueprintTool.Get<BlueprintBuff>(DoorLock), null, TimeSpan.FromSeconds(6));
+#if !QQYX_3R_112
         } else if (plan.Power.Id == Morph) {
             RemoveForms(target);
             var buff = Forms[plan.MenuOption].Buff;
             Apply(buff, 60 * plan.Source.ManifesterLevel, true);
             return target.Buffs.GetBuff(BlueprintTool.Get<BlueprintBuff>(buff)) != null;
+#endif
         }
         return false;
     }
@@ -357,7 +404,8 @@ public sealed class PsionL4UtilityRestriction : BlueprintComponent, IAbilityTarg
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster, TargetWrapper target) => Power switch {
         PsionL4Utility.Door => PsionClass.Text("Choose legal ground without an active anchor; dismount before transport.", "请选择合法地面。若被次元锚锁定或正在骑乘，不能传送。"),
         PsionL4Utility.Dismissal => PsionClass.Text("Choose a nonessential hostile extraplanar creature in range.", "请选择射程内不受剧情保护的敌对异界生物。"),
-        PsionL4Utility.Morph => PsionClass.Text("Choose a form whose hit dice your ML supports; dismount first.", "请选显能等级允许的形态；骑乘时须先下马。"),
+        PsionL4Utility.Morph => PsionL4Utility.MetamorphosisEnabled ? PsionClass.Text("Choose a form whose hit dice your ML supports; dismount first.", "请选显能等级允许的形态；骑乘时须先下马。")
+            : PsionClass.Text("Metamorphosis is temporarily unavailable.", "超态变化暂不可用。"),
         _ => PsionClass.Text("Choose a creature in range.", "请选择射程内的生物。"),
     };
 }
@@ -399,6 +447,12 @@ public sealed class PsionL4UtilityAction : ContextAction {
         if (!PsionL4Utility.ValidatePlan(plan, caster, Target)
             || plan.Power.Id == PsionL4Utility.Anchor && context.AttackRoll is { IsHit: false }) return;
         var unit = Target.Unit;
+#if QQYX_3R_112
+        if (plan.Power.Id == PsionL4Utility.Morph) {
+            PsionL4Utility.ApplySharedMorph(context, unit, plan);
+            return; // Shared runtime heals only once, after a successful transformation.
+        }
+#endif
         if (plan.Power.Id == PsionL4Utility.Dismissal) {
             int dc = plan.DifficultyClass + plan.Source.ManifesterLevel - unit.Descriptor.Progression.CharacterLevel;
             new ContextActionSavingThrow {
@@ -406,8 +460,12 @@ public sealed class PsionL4UtilityAction : ContextAction {
                 Actions = new ActionList { Actions = new GameAction[] { new PsionL4DismissFailedSave() } },
             }.RunAction();
         } else {
+#if QQYX_3R_112
+            PsionL4Utility.ApplyUtilityBuff(unit, plan);
+#else
             if (PsionL4Utility.ApplyUtilityBuff(unit, plan) && unit.Damage > 0)
                 Context.TriggerRule(new RuleHealDamage(caster, unit, unit.Descriptor.Progression.CharacterLevel));
+#endif
         }
     }
 }
@@ -426,9 +484,24 @@ public sealed class PsionL4DismissFailedSave : ContextAction {
 
 public sealed class PsionL4EndForm : ContextAction {
     public override string GetCaption() => "End the manifester's current metamorphosis";
-    public override void RunAction() => PsionL4Utility.RemoveForms(Target?.Unit);
+    public override void RunAction() {
+        var caster = Context?.MaybeCaster;
+        // Personal ability: no target-unit lookup is needed. Only the owner who
+        // executed this ability can end their form, even if the target wrapper lacks a Unit.
+        if (caster == null) return;
+        PsionL4Utility.RemoveForms(caster);
+#if QQYX_3R_112
+        ThreeRShapeRuntime.DismissMetamorphosis(caster);
+#endif
+    }
 }
 
-
-
-
+[HarmonyPatch(typeof(UnitUseAbility), "OnStart")]
+internal static class PsionL4EndFormAnimation {
+    private static void Prefix(UnitUseAbility __instance) {
+        // Stay a standard action, but do not wait for a cast animation on the beast
+        // form's view. This is a voluntary cancellation, not a new manifestation.
+        if (__instance.Ability?.Blueprint?.AssetGuid.ToString() == PsionL4Utility.RevertForm)
+            __instance.ShouldSkipAnimation = true;
+    }
+}

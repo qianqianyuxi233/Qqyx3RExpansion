@@ -38,6 +38,10 @@ public class Settings : UnityModManager.ModSettings {
     /// </summary>
     public bool EnableDrawbacks = true;
 
+    // Omitted fields in older UMM Settings.xml keep the original visible, opaque UI.
+    public bool ShowIndependentUi = true;
+    public int IndependentUiTransparencyPercent = 0;
+
     public override void Save(UnityModManager.ModEntry modEntry) {
         Save(this, modEntry);
     }
