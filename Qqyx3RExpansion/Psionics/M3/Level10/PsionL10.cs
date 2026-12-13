@@ -108,12 +108,23 @@ internal static class PsionL10 {
                 m_Condition=new ConditionsChecker { Conditions=Array.Empty<Condition>() }
             });
 
+    // Both range checks and area delivery use the same center for point and unit clicks.
+    internal static bool TryAreaCenter(TargetWrapper target,out Vector3 point) {
+        point=default;
+        if(target==null)return false;
+        if(target.IsUnit) {
+            if(target.Unit is not { IsInGame:true } unit || unit.DestroyMark || unit.State.IsDead)return false;
+            point=unit.Position;
+        } else {
+            point=target.Point;
+        }
+        return PsionL4Backfill.Finite(point);
+    }
+
     internal static bool ValidTarget(ManifestPlan plan,UnitEntityData caster,TargetWrapper target) {
         if (plan==null || caster==null || target==null || plan.Source.ManifesterLevel<=0) return false;
         if (plan.Power.Id==Iron) return caster==target.Unit;
-        if (plan.Power.Id is not (Destruction or Slash) || target.IsUnit) return false;
-        Vector3 point=target.Point;
-        if (float.IsNaN(point.x+point.y+point.z)||float.IsInfinity(point.x+point.y+point.z)) return false;
+        if (plan.Power.Id is not (Destruction or Slash) || !TryAreaCenter(target,out var point)) return false;
         Vector3 offset=point-caster.Position;
         offset.y=0;
         float range=(plan.Power.Id==Destruction?LongRange(plan.Source.ManifesterLevel):SlashRange).Feet().Meters+caster.Corpulence;
@@ -124,11 +135,11 @@ internal static class PsionL10 {
 public sealed class PsionL10Area : AbilityTargetsAround {
     public string Power;
     public override IEnumerable<TargetWrapper> Select(AbilityExecutionContext context,TargetWrapper anchor) {
-        var point=context.ClickedTarget??anchor;
-        if (point==null || point.IsUnit) return Array.Empty<TargetWrapper>();
+        if(!PsionL10.TryAreaCenter(context.ClickedTarget??anchor,out var point))
+            return Array.Empty<TargetWrapper>();
         if(Power==PsionL10.Destruction)
-            return GameHelper.GetTargetsAround(point.Point,AoERadius,true,false).Select(u=>new TargetWrapper(u));
-        return base.Select(context,new TargetWrapper(point.Point));
+            return GameHelper.GetTargetsAround(point,AoERadius,true,false).Select(u=>new TargetWrapper(u));
+        return base.Select(context,new TargetWrapper(point));
     }
 }
 

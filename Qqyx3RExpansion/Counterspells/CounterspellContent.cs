@@ -13,6 +13,7 @@ using Kingmaker.ElementsSystem;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats;
 using Kingmaker.Enums;
+using Kingmaker.RuleSystem;
 using Kingmaker.RuleSystem.Rules;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
@@ -139,6 +140,8 @@ internal static class CounterspellContent {
                 IsFromSpell = true, ToCaster = true,
                 DurationValue = new ContextDurationValue {
                     Rate = DurationRate.TenMinutes, m_IsExtendable = true,
+                    DiceType = DiceType.Zero,
+                    DiceCountValue = new ContextValue { ValueType = ContextValueType.Simple, Value = 0 },
                     BonusValue = new ContextValue { ValueType = ContextValueType.Rank, ValueRank = AbilityRankType.Default },
                 },
             }))

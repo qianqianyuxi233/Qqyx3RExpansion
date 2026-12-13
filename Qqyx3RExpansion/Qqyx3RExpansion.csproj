@@ -6,7 +6,7 @@
 		<TargetFramework>net481</TargetFramework>
 		<AssemblyName>Qqyx3RExpansion</AssemblyName>
 		<Description>qqyx's 3.5 Rules Expansion</Description>
-		<Version>1.1.2.0</Version>
+		<Version>1.1.2.1</Version>
 		<DefineConstants>$(DefineConstants);QQYX_3R_112</DefineConstants>
 		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 		<LangVersion>latest</LangVersion>

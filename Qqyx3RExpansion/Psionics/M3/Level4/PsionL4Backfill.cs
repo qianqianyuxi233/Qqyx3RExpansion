@@ -233,5 +233,5 @@ public sealed class PsionBackfillEffect : ContextAction {
     }
     private static void Damage(int dice,bool half,DamageTypeDescription damage) =>
         new ContextActionDealDamage { DamageType=damage,HalfIfSaved=half,IsAoE=half,DisableSneakDamage=true,
-            Value=new ContextDiceValue { DiceType=DiceType.D6,DiceCountValue=dice } }.RunAction();
+            Value=new ContextDiceValue { DiceType=DiceType.D6,DiceCountValue=dice,BonusValue=0 } }.RunAction();
 }

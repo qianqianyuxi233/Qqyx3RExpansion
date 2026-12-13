@@ -6,6 +6,7 @@ using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.UnitLogic.Abilities.Components.Base;
 using Kingmaker.UnitLogic.Commands.Base;
+using Qqyx3RExpansion.Counterspells;
 using Qqyx3RExpansion.Psionics;
 
 namespace Qqyx3RExpansion.Reactions;
@@ -139,10 +140,27 @@ internal static class ReactionCatalog {
             (!item.IsSpendCharges || item.Charges>0);
     }
 
+    // The parent is the learned/memorized spell. The counter child exists only
+    // to target and resolve the counter; it is never a spell on a spell list.
+    private static AbilityData SpellbookPaymentSource(AbilityData ability) {
+        var expected = ability.Blueprint?.AssetGuid.ToString() switch {
+            CounterspellContent.DispelMagicCounterGuid => CounterspellContent.DispelMagicGuid,
+            CounterspellContent.GreaterDispelMagicCounterGuid => CounterspellContent.GreaterDispelMagicGuid,
+            _ => null,
+        };
+        if(expected==null)return ability;
+        var parent=ability.ConvertedFrom;
+        return parent?.Blueprint?.AssetGuid.ToString()==expected && parent.Spellbook==ability.Spellbook
+            ? parent : null;
+    }
+
     internal static bool HasResources(AbilityData a) {
         if(a?.Caster?.Unit is not { } unit || a.TemporarilyDisabled)return false;
         if(Profile(a)?.RequiresEquippedItem==true && !HasEquippedSource(a,unit))return false;
-        if(a.Spellbook!=null && !a.Spellbook.CanSpend(a))return false;
+        if(a.Spellbook is { } book) {
+            var payment=SpellbookPaymentSource(a);
+            if(payment==null || !book.CanSpend(payment))return false;
+        }
         if(PsionicAbilityAdapter.Mark(a)==null || PsionicHarmonyPatches.HasReservation(a))return true;
         return PsionicAbilityAdapter.TryPlan(a,out var plan) &&
             unit.Get<UnitPartPsionicPool>()?.Available>=plan.TotalCost;
