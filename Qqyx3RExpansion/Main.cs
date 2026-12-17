@@ -150,6 +150,7 @@ public static class Main {
                 ConfigureSafely("拔刀术专长（快速拔刀术 / 拔刀专精，含神话版）", IaijutsuFeats.Configure);
                 ConfigureSafely("拔刀术", Iaijutsu.Configure);
                 ConfigureSafely("武士（新基础职业）", OaSamurai.Configure);
+                ConfigureSafely("Nine Swords - Warblade", NineSwords.Warblade.Configure);
                 // 拔刀师是进阶职业，前提要用到拔刀术与快速拔刀术
                 ConfigureSafely("拔刀师（进阶职业）", IaijutsuMaster.Configure);
                 // 魂之弓是进阶职业：先建「投掷灵刃」专长，再建职业本体
