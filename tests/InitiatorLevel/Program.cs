@@ -60,6 +60,17 @@ for (int level = 0; level <= 20; level++) {
 }
 Equal(3, WarbladeProgression.At(1).Readied, "multiclass effective rank never awards a class slot");
 Equal(6, WarbladeProgression.At(25).Readied, "20th-level class table ends at six slots");
+Equal(2,WhiteRavenPolicy.ChargeAttackBonus(0),"leader always counts");
+Equal(8,WhiteRavenPolicy.ChargeAttackBonus(3),"eligible count determines the fixed attack bonus");
+Equal(0,WhiteRavenPolicy.AttackSequenceFinished(false,false,false,false)?1:0,"movement delivery pending");
+Equal(0,WhiteRavenPolicy.AttackSequenceFinished(true,true,false,false)?1:0,"native pounce command still running");
+Equal(0,WhiteRavenPolicy.AttackSequenceFinished(true,true,true,true)?1:0,"wait for active projectile");
+Equal(1,WhiteRavenPolicy.AttackSequenceFinished(true,true,true,false)?1:0,"advance after actual attack completes");
+Equal(1,WhiteRavenPolicy.AttackSequenceFinished(true,false,false,false)?1:0,"invalid charge with no queued attack completes");
+Equal(0,WhiteRavenPolicy.ShouldStun(true,false,false)?1:0,"leader only is not enough");
+Equal(0,WhiteRavenPolicy.ShouldStun(false,true,false)?1:0,"ally only is not enough");
+Equal(0,WhiteRavenPolicy.ShouldStun(true,true,true)?1:0,"no repeat stun per batch");
+Equal(1,WhiteRavenPolicy.ShouldStun(true,true,false)?1:0,"both sources hit");
 Console.WriteLine($"Passed {checks} checks.");
 
 namespace Kingmaker.Blueprints.Classes {
