@@ -29,7 +29,7 @@ internal static class PsionM4Empower {
 
     internal static void Configure() {
         if (Feature != null) return;
-        Feature = FeatureConfigurator.New("QqyxPsionM4EmpowerPower", Blueprint)
+        Feature = FeatureConfigurator.New("QqyxPsionM4EmpowerPower", Blueprint).SkipAddToSelections()
             .SetDisplayName(PsionClass.L("M4.Empower.Name", "Empower Power", "强效异能"))
             .SetDescription(PsionClass.L("M4.Empower.Desc",
                 "Spend 2 additional PP to increase the rolled numeric effects of a supported power by one-half (round down). A variable roll's own modifiers remain part of that roll. Fixed effects, save DCs, ranges, and unrolled durations do not change. The total cost cannot exceed your ML. " + PsionM4Metapsionics.LimitEn,

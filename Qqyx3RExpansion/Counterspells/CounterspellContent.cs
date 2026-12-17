@@ -75,7 +75,7 @@ internal static class CounterspellContent {
         var counter = greater ? GreaterDispelMagicCounterGuid : DispelMagicCounterGuid;
         int cap = greater ? 20 : 10;
         var vanilla = BlueprintTool.Get<BlueprintAbility>(greater ? StockGreaterDispel : StockDispel);
-        var icon = vanilla.Icon ? vanilla.Icon : PsionPowers.RequireIcon("icon_dispel_psionics.png");
+        var icon = greater ? IconLoader.Load("Art2026/greater_dispel_magic_3r.png") : IconLoader.Load("Art2026/dispel_magic_3r.png");
         var en = greater ? "Greater Dispel Magic (3.5)" : "Dispel Magic (3.5)";
         var zh = greater ? "高等解除魔法（3R）" : "解除魔法（3R）";
         var key = greater ? "GreaterDispel" : "Dispel";
@@ -111,8 +111,7 @@ internal static class CounterspellContent {
         PsionClass.L("Counterspell.Dispel.CounterUse", "Use this dispelling ability against the enemy cast currently being countered.",
             "用此解除法术或异能反制当前正在施展的敌方法术。");
     private static void MakeBattlemagicPerception() {
-        var icon = IconLoader.Load("Psionics/icon_battlemagic_perception.png")
-            ?? PsionPowers.RequireIcon("icon_dispel_psionics.png");
+        var icon = IconLoader.Load("Art2026/battlemagic_perception.png");
         const string en = "Battlemagic Perception", zh = "洞察战法";
         var desc = PsionClass.L("Counterspell.Perception.Description",
             "For 10 minutes per caster level, you can attempt one counterspell as a free action when a spell begins within 100 feet and you can reach the caster with the chosen dispelling spell. Using this reaction ends the perception, whether the counterspell succeeds or fails. You must still expend an eligible spell or power. You may dismiss the effect.",

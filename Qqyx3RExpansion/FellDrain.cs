@@ -36,9 +36,8 @@ internal static class FellDrain {
 
     internal static void Configure() {
         // 跟原版和 TTT 一样：专长卡片与法术书的超魔标记分别使用对应的图标。
-        const string persistentFeatGuid = "cd26b9fa3f734461a0fcedc81cafaaac";
-        var metamagicIcon = Metamagic.Persistent.SpellIcon();
-        var featIcon = BlueprintTool.Get<BlueprintFeature>(persistentFeatGuid)?.Icon ?? metamagicIcon;
+        var metamagicIcon = IconLoader.Load("Art2026/fell_drain.png");
+        var featIcon = metamagicIcon;
         var feat = FeatureConfigurator.New("FellDrain", FeatGuid).SkipAddToSelections()
             .SetDisplayName(LocalizationTool.CreateString("FellDrain.Name", FeatName))
             .SetDescription(LocalizationTool.CreateString("FellDrain.Description", FeatDescription))

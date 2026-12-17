@@ -52,7 +52,7 @@ internal static class Heartfreeze {
         + "目标若通过强韧豁免，则只受到 5d8 点寒冷伤害，并且不会力竭。";
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.Snowball.ToString());
+        var icon = IconLoader.Load("Art2026/heartfreeze.png");
         var snowball = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.Snowball.ToString());
 
         // 1) 「心脏冻毙」buff：力竭 + 到期死亡
@@ -61,7 +61,7 @@ internal static class Heartfreeze {
             .SetDescription(LocalizationTool.CreateString("Heartfreeze.Buff.Description",
                 "你的心脏被冰霜包裹，筋疲力尽。\n"
                 + "在 1d3+2 轮后，你的心脏会冻碎。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new AddCondition {
                 name = "$Heartfreeze$Exhausted",
                 Condition = UnitCondition.Exhausted,
@@ -73,7 +73,7 @@ internal static class Heartfreeze {
         AbilityConfigurator.New("Heartfreeze", SpellGuid)
             .SetDisplayName(LocalizationTool.CreateString("Heartfreeze.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Heartfreeze.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Close)
             .SetActionType(UnitCommand.CommandType.Standard)

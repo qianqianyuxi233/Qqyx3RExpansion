@@ -75,12 +75,12 @@ internal static class NecroticEmpowerment {
     }
 
     private static void ConfigureBuff() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(CatsGraceGuid);
+        var icon = IconLoader.Load("Art2026/necrotic_empowerment.png");
 
         BuffConfigurator.New("NecroticEmpowermentBuff", BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("NecroticEmpowerment.Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("NecroticEmpowerment.Buff.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .OnConfigure(bp => {
                 bp.Components = new List<BlueprintComponent> {
                     // ① 敏捷 +8 增强

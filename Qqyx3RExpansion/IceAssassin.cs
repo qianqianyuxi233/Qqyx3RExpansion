@@ -55,14 +55,14 @@ internal static class IceAssassin {
         + "同一时间你只能拥有一个冰魅杀手，创造第二个时第一个会立即瓦解。";
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.IcyPrisonMass.ToString());
+        var icon = IconLoader.Load("Art2026/ice_assassin.png");
 
         // 1) 寒系构造体 buff：免疫寒冷
         BuffConfigurator.New("IceAssassinFrostBuff", FrostBuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("IceAssassin.Frost.Name", "寒系构造体"))
             .SetDescription(LocalizationTool.CreateString("IceAssassin.Frost.Description",
                 "这具躯体完全由冰构成：免疫寒冷伤害。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new AddEnergyImmunity {
                 name = "$IceAssassin$ColdImmune",
                 Type = DamageEnergyType.Cold,
@@ -73,7 +73,7 @@ internal static class IceAssassin {
         AbilityConfigurator.New("IceAssassin", SpellGuid)
             .SetDisplayName(LocalizationTool.CreateString("IceAssassin.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("IceAssassin.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Touch)
             .SetActionType(UnitCommand.CommandType.Standard)

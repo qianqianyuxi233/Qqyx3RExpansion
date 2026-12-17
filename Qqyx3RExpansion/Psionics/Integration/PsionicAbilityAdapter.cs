@@ -46,7 +46,12 @@ internal static class PsionicAbilityAdapter {
             plan=null;
             return false;
         }
-        plan = plan with { OverchannelDamageDice = PsionM4Overchannel.DamageDice(unit, choice.Overchannel) };
+        int trueName = TrueName.IsKnownBy(unit) ? Math.Max(0, plan.Source.KeyModifier) : 0;
+        plan = plan with {
+            OverchannelDamageDice = PsionM4Overchannel.DamageDice(unit, choice.Overchannel),
+            DifficultyClass = plan.DifficultyClass + trueName,
+            TrueNameBonus = trueName,
+        };
         if (mark.Energy == PsionEnergy.Electricity && mark.PowerId is not (PsionM3.Ray or "energy-barrage"))
             plan = plan with { DifficultyClass = plan.DifficultyClass + 2 };
         return true;
@@ -61,6 +66,11 @@ internal static class PsionicAbilityAdapter {
             choice with { Extra=checked(choice.Extra+mark.FixedExtraPoints),
                 LinkShards=ability.SourceItem==null?(ability.Caster?.Unit.Get<UnitPartPsionicPool>()?.AvailableLinks??0):0 });
     }
+
+    // A restored ongoing effect can lack the original in-memory manifestation plan.
+    internal static int TrueNamePenetration(AbilityData ability, UnitEntityData caster) =>
+        TrueName.IsKnownBy(caster) && Mark(ability) is { } mark && Sources.TryGetValue(mark.SourceId, out var source)
+            ? Math.Max(0, source(caster)?.KeyModifier ?? 0) : 0;
 
     public static AbilityParams Parameters(ManifestPlan plan, UnitEntityData unit) => new() {
         CasterLevel = plan.Source.ManifesterLevel,

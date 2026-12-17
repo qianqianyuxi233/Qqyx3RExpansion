@@ -38,7 +38,7 @@ internal static class ReactionGreaterMirrorImage {
             "As an immediate action, create 1d4 images plus one per three caster levels (maximum eight). The images work as mirror image. After the first round, one image returns per round, up to eight. The spell ends when the last image is destroyed. It lasts 1 minute per caster level and can be dismissed as a standard action.",
             "以一个即时动作创造 1d4 个镜影，且施法者等级每有 3 级便多创造 1 个，最多 8 个。镜影的作用与镜影术相同。第一轮结束后，每轮恢复 1 个镜影，最多 8 个；最后一个镜影被摧毁时，法术立刻结束。持续时间为每施法者等级 1 分钟，可用标准动作解除。");
         BuffConfigurator.New("QqyxGreaterMirrorImageBuff",BuffGuid)
-            .SetDisplayName(name).SetDescription(description).SetIcon(vanilla.Icon)
+            .SetDisplayName(name).SetDescription(description).SetIcon(IconLoader.Load("Art2026/mirror_image_greater.png"))
             .OnConfigure(bp=>{
                 bp.FxOnStart=vanilla.FxOnStart;
                 bp.FxOnRemove=vanilla.FxOnRemove;
@@ -53,14 +53,14 @@ internal static class ReactionGreaterMirrorImage {
             .SetDisplayName(PsionClass.L("GreaterMirrorImage.Dismiss","Dismiss Greater Mirror Image","解除高等镜影术"))
             .SetDescription(PsionClass.L("GreaterMirrorImage.Dismiss.Desc",
                 "End your active greater mirror image.","结束你身上的高等镜影术。"))
-            .SetIcon(vanilla.Icon).SetType(AbilityType.Special).SetRange(AbilityRange.Personal)
+            .SetIcon(IconLoader.Load("Art2026/mirror_image_greater.png")).SetType(AbilityType.Special).SetRange(AbilityRange.Personal)
             .SetActionType(UnitCommand.CommandType.Standard).SetCanTargetSelf(true)
             .OnConfigure(bp=>bp.m_AutoUseIsForbidden=true)
             .AddComponent(new AbilityEffectRunAction { Actions=new ActionList { Actions=new GameAction[]{new QqyxDismissGreaterMirrorImage()} } })
             .Configure();
 
         AbilityConfigurator.New("QqyxGreaterMirrorImage",SpellGuid)
-            .SetDisplayName(name).SetDescription(description).SetIcon(vanilla.Icon)
+            .SetDisplayName(name).SetDescription(description).SetIcon(IconLoader.Load("Art2026/mirror_image_greater.png"))
             .SetType(AbilityType.Spell).SetRange(AbilityRange.Personal)
             .SetActionType(UnitCommand.CommandType.Swift).SetCanTargetSelf(true)
             .OnConfigure(bp=>bp.m_AutoUseIsForbidden=true)

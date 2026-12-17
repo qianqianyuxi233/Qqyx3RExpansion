@@ -1,81 +1,52 @@
 using BlueprintCore.Blueprints.CustomConfigurators.Classes.Selection;
 using BlueprintCore.Utils;
 using Kingmaker.Blueprints;
+using Kingmaker.Blueprints.Classes.Selection;
 
 namespace Qqyx3RExpansion;
 
 /// <summary>
-/// 把新专长登记进游戏的「专长选择池」。
-///
-/// ⚠ 关键点：升级 / 创建角色时能选的专长，来自
-/// <c>Classes/Basic/BasicFeatSelection</c>（`247a4068296e8be42890143f451b4b45`）里那份
-/// **静态清单**（原版 276 项）—— 光给专长设 <c>Groups = [Feat]</c> 是不会自动出现的。
-/// `Groups` 只用于「已拥有之后在角色面板里归到哪一类」，不负责往选择池里登记。
-///
-/// 社区 mod 全都是手动登记的（Prestige-Plus / MysticalMayhem / DarkCodex）：
-/// <code>FeatureSelectionConfigurator.For(FeatureSelectionRefs.BasicFeatSelection)
-///           .AddToAllFeatures(feat).Configure();</code>
-///
-/// 法师的奖励专长是另一个池子 <c>Classes/Wizard/WizardFeatSelection</c>
-/// （`8c3102c2ff3b69444b139a98521a4899`，原版 26 项）—— 原版超魔专长（含「法术延时」）
-/// 两个池子里都有，所以本 mod 的超魔也照做。
+/// Keep FeatureGroup for categorization, but never combine BlueprintCore automatic
+/// inclusion and these explicit registrations. Authors must call SkipAddToSelections
+/// on each new feat/selection sent here (including through a saved roster).
 /// </summary>
 internal static class FeatPools {
+    private const string Basic = "247a4068296e8be42890143f451b4b45";
+    private const string Wizard = "8c3102c2ff3b69444b139a98521a4899";
+    private const string Fighter = "41c8486641f7d6d4283ca9dae4147a9f";
+    private const string Mythic = "9ee0f6745f555484299b0a1563b99d81";
+    private static readonly Dictionary<string, HashSet<BlueprintGuid>> Registered = new(StringComparer.Ordinal);
 
-    /// <summary>Classes/Basic/BasicFeatSelection —— 普通专长池</summary>
-    private const string BasicFeatSelectionGuid = "247a4068296e8be42890143f451b4b45";
-    /// <summary>Classes/Wizard/WizardFeatSelection —— 法师奖励专长池</summary>
-    private const string WizardFeatSelectionGuid = "8c3102c2ff3b69444b139a98521a4899";
-    /// <summary>Classes/Fighter/FighterFeatSelection —— 战士奖励专长池（原版 155 项）</summary>
-    private const string FighterFeatSelectionGuid = "41c8486641f7d6d4283ca9dae4147a9f";
-    /// <summary>Classes/Mythic/MythicFeatSelection —— 神话专长池</summary>
-    private const string MythicFeatSelectionGuid = "9ee0f6745f555484299b0a1563b99d81";
+    internal static void AddToBasicFeats(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(Basic,feats);
+    internal static void AddToWizardFeats(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(Wizard,feats);
+    internal static void AddToFighterFeats(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(Fighter,feats);
+    internal static void AddToMythicFeats(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(Mythic,feats);
 
-    /// <summary>登记进普通专长池。</summary>
-    internal static void AddToBasicFeats(params Blueprint<BlueprintFeatureReference>[] feats) {
-        if (feats == null || feats.Length == 0) return;
-
-        FeatureSelectionConfigurator
-            .For(BlueprintTool.GetRef<BlueprintFeatureSelectionReference>(BasicFeatSelectionGuid))
-            .AddToAllFeatures(feats)
-            .Configure();
-
-        Main.Log?.Log($"[专长池] 已把 {feats.Length} 项登记进 BasicFeatSelection（普通专长）");
+    private static void Add(string id,Blueprint<BlueprintFeatureReference>[] feats) {
+        if(feats==null || feats.Length==0) return;
+        if(!Registered.TryGetValue(id,out var owned)) Registered.Add(id,owned=new());
+        var selection=BlueprintTool.Get<BlueprintFeatureSelection>(id);
+        var existing=new HashSet<BlueprintGuid>((selection.m_AllFeatures??Array.Empty<BlueprintFeatureReference>())
+            .Where(r=>r!=null).Select(r=>r.deserializedGuid));
+        var fresh=feats.Where(f=>f?.Reference!=null && !owned.Contains(f.Reference.deserializedGuid) &&
+            existing.Add(f.Reference.deserializedGuid)).ToArray();
+        if(fresh.Length>0) FeatureSelectionConfigurator.For(BlueprintTool.GetRef<BlueprintFeatureSelectionReference>(id))
+            .AddToAllFeatures(fresh).Configure();
+        foreach(var feat in feats) if(feat?.Reference is { } reference) owned.Add(reference.deserializedGuid);
     }
 
-    /// <summary>登记进法师奖励专长池。</summary>
-    internal static void AddToWizardFeats(params Blueprint<BlueprintFeatureReference>[] feats) {
-        if (feats == null || feats.Length == 0) return;
-
-        FeatureSelectionConfigurator
-            .For(BlueprintTool.GetRef<BlueprintFeatureSelectionReference>(WizardFeatSelectionGuid))
-            .AddToAllFeatures(feats)
-            .Configure();
-
-        Main.Log?.Log($"[专长池] 已把 {feats.Length} 项登记进 WizardFeatSelection（法师奖励专长）");
-    }
-
-    /// <summary>登记进战士奖励专长池。</summary>
-    internal static void AddToFighterFeats(params Blueprint<BlueprintFeatureReference>[] feats) {
-        if (feats == null || feats.Length == 0) return;
-
-        FeatureSelectionConfigurator
-            .For(BlueprintTool.GetRef<BlueprintFeatureSelectionReference>(FighterFeatSelectionGuid))
-            .AddToAllFeatures(feats)
-            .Configure();
-
-        Main.Log?.Log($"[专长池] 已把 {feats.Length} 项登记进 FighterFeatSelection（战士奖励专长）");
-    }
-
-    /// <summary>登记进神话专长池。</summary>
-    internal static void AddToMythicFeats(params Blueprint<BlueprintFeatureReference>[] feats) {
-        if (feats == null || feats.Length == 0) return;
-
-        FeatureSelectionConfigurator
-            .For(BlueprintTool.GetRef<BlueprintFeatureSelectionReference>(MythicFeatSelectionGuid))
-            .AddToAllFeatures(feats)
-            .Configure();
-
-        Main.Log?.Log($"[专长池] 已把 {feats.Length} 项登记进 MythicFeatSelection（神话专长）");
+    // Run after delayed BlueprintCore work and before taking the drawback-pool snapshot.
+    // Only guard our explicit members, and preserve the first slot and all other mods' entries.
+    internal static void Audit() {
+        foreach(var pair in Registered) {
+            var pool=BlueprintTool.Get<BlueprintFeatureSelection>(pair.Key);
+            var old=pool?.m_AllFeatures;
+            if(old==null) continue;
+            var seen=new HashSet<BlueprintGuid>();
+            var filtered=old.Where(r=>r==null || !pair.Value.Contains(r.deserializedGuid) || seen.Add(r.deserializedGuid)).ToArray();
+            int duplicates=old.Length-filtered.Length;
+            if(duplicates>0) pool.m_AllFeatures=filtered;
+            Main.Log?.Log($"[FeatPools] {pool.name}: {seen.Count}/{pair.Value.Count} explicit feats, removed {duplicates} duplicate entries.");
+        }
     }
 }

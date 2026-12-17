@@ -43,9 +43,9 @@ internal static class ThreeRPolymorphSpells {
     internal static void Configure() {
         if (Ready) return;
         ThreeRShapeRuntime.Configure();
-        var alterIcon = PsionPowers.RequireIcon("icon_metamorphosis.png");
-        var polymorphIcon = BlueprintTool.Get<BlueprintAbility>(NativePolymorphGuid)?.Icon ?? alterIcon;
-        var draconicIcon = BlueprintTool.Get<BlueprintAbility>(NativeDraconicIconGuid)?.Icon ?? polymorphIcon;
+        var alterIcon = IconLoader.Load("Art2026/alter_self.png");
+        var polymorphIcon = IconLoader.Load("Art2026/polymorph.png");
+        var draconicIcon = IconLoader.Load("Art2026/draconic_polymorph.png");
         ConfigureDismiss(alterIcon);
         ConfigureTier(ThreeRShapeTier.Alter, AlterGuid, "Alter Self", "变身术", 2, alterIcon, ThreeRAlterForms.All);
         ConfigureTier(ThreeRShapeTier.Polymorph, PolymorphGuid, "Polymorph (3R)", "变形术（3R）", 4, polymorphIcon, ThreeRHighForms.All);
@@ -125,6 +125,22 @@ internal static class ThreeRPolymorphSpells {
     internal static bool OpensFormMenu(AbilityData ability) =>
         ability?.Blueprint?.AssetGuid.ToString() is AlterGuid or PolymorphGuid or DraconicGuid;
 
+    // Native variants retain the exact prepared/known parent through ConvertedFrom.
+    // Read that specific instance, not the highest book or the caster's character HD.
+    internal static AbilityData SelectedParent(AbilityData ability) {
+        var parent = ability?.ConvertedFrom;
+        if (parent == null || !OpensFormMenu(parent) ||
+            ability.Blueprint.Parent != parent.Blueprint || ability.Caster != parent.Caster)
+            return null;
+        return parent;
+    }
+
+    internal static bool HasCastingSource(AbilityData ability) {
+        var source = SelectedParent(ability) ?? ability;
+        return source?.SourceItem != null || source?.OverrideCasterLevel is > 0 ||
+            source?.OverrideSpellbook != null || source?.Spellbook != null;
+    }
+
     private static BlueprintAbilityReference Ref(string id) => BlueprintTool.GetRef<BlueprintAbilityReference>(id);
     private static AbilityEffectRunAction Run(GameAction action) => new() { Actions = new ActionList { Actions = new[] { action } } };
 
@@ -167,6 +183,7 @@ public sealed class ThreeRShapeSpellRestriction : BlueprintComponent, IAbilityRe
     public bool IsAbilityRestrictionPassed(AbilityData ability) {
         if (ability?.Caster?.Unit is not { } caster || ThreeRShapeRuntime.Find(Tier, FormId) is not { } form)
             return false;
+        if (!ThreeRPolymorphSpells.HasCastingSource(ability)) return false;
         int casterLevel = ability.CalculateParams().CasterLevel;
         return Tier == ThreeRShapeTier.Polymorph ? casterLevel >= form.HD
             : ThreeRShapeRuntime.MayUse(Tier, form, caster, caster, casterLevel);
@@ -174,12 +191,30 @@ public sealed class ThreeRShapeSpellRestriction : BlueprintComponent, IAbilityRe
 
     internal bool Allows(AbilityData ability, UnitEntityData target) =>
         target != null && ability?.Caster?.Unit is { } caster && ThreeRShapeRuntime.Find(Tier, FormId) is { } form
+        && ThreeRPolymorphSpells.HasCastingSource(ability)
         && ThreeRShapeRuntime.MayUse(Tier, form, caster, target,
             ability.CalculateParams().CasterLevel);
 
     public string GetAbilityRestrictionUIText() => PsionClass.Text(
         "The chosen shape does not meet the creature type, size or Hit Dice limits.",
         "所选形态不符合生物类型、体型或 HD 限制。");
+}
+
+[HarmonyPatch(typeof(AbilityData), nameof(AbilityData.CalculateParams))]
+internal static class ThreeRShapeVariantParams {
+    private static void Postfix(AbilityData __instance, ref AbilityParams __result) {
+        if (__instance?.Blueprint?.GetComponent<ThreeRShapeSpellRestriction>() == null ||
+            ThreeRPolymorphSpells.SelectedParent(__instance) is not { } parent ||
+            !ThreeRPolymorphSpells.HasCastingSource(parent)) return;
+        // Shape HD and duration both use the parameters of the selected parent cast,
+        // including scroll-copy spellbooks, merged levels, and temporary CL bonuses.
+        // A direct item cast or an explicit child override remains native.
+        if (__instance.OverrideCasterLevel.HasValue || __instance.SourceItem != null) return;
+        var parentParams = parent.CalculateParams();
+        __result = __result.Clone();
+        __result.CasterLevel = parentParams.CasterLevel;
+        __result.RankBonus = parentParams.RankBonus;
+    }
 }
 
 // Native target restrictions receive a unit, not the selected book/cast. Consult the actual
@@ -235,7 +270,8 @@ public sealed class ThreeRApplyShape : ContextAction {
             || Target?.Unit is not { } target || ThreeRShapeRuntime.Find(Tier, FormId) is not { } form)
             return;
         int level = cast.Params.CasterLevel;
-        if (level <= 0 || !ThreeRShapeRuntime.MayUse(Tier, form, caster, target, level)) return;
+        if (level <= 0 || !ThreeRPolymorphSpells.HasCastingSource(cast.Ability)
+            || !ThreeRShapeRuntime.MayUse(Tier, form, caster, target, level)) return;
         double minutes = (Tier == ThreeRShapeTier.Alter ? 10d : 1d) * level;
         if (cast.HasMetamagic(Metamagic.Extend)) minutes *= 2;
         var duration = TimeSpan.FromMinutes(minutes);

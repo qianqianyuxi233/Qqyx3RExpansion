@@ -55,14 +55,15 @@ internal static class Anyspell {
 
     internal static void Configure() {
         if(OrdinarySpell!=null && GreaterSpell!=null)return;
-        var icon=BlueprintTool.Get<BlueprintAbility>("4aa7942c3e62a164387a73184bca3fc1")?.Icon;
+        var icon = IconLoader.Load("Art2026/anyspell.png");
+        var greaterIcon = IconLoader.Load("Art2026/greater_anyspell.png");
         if(OrdinarySpell==null) {
             ordinaryWindow=MakeWindow(false,icon);
             OrdinarySpell=MakeSpell(false,icon);
         }
         if(GreaterSpell==null) {
-            greaterWindow=MakeWindow(true,icon);
-            GreaterSpell=MakeSpell(true,icon);
+            greaterWindow=MakeWindow(true,greaterIcon);
+            GreaterSpell=MakeSpell(true,greaterIcon);
         }
         Main.Log?.Log("[3R Anyspell] Registered 3rd and 6th rank in the native Magic domain.");
     }

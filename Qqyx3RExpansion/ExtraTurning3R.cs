@@ -69,10 +69,7 @@ internal static class ExtraTurning3R {
                 + "特殊：你可以多次选取本专长，效果累加。"));
 
         // 图标照抄原版「额外引导」
-        var iconSource = BlueprintTool.Get<BlueprintFeature>(ClericExtraChannelGuid);
-        if (iconSource != null) {
-            feat.SetIcon(iconSource.Icon);
-        }
+        feat.SetIcon(IconLoader.Load("Art2026/extra_turning.png"));
 
         // 同一套资源可能被多个变体共享，避免重复加值
         var seenResources = new HashSet<BlueprintAbilityResource>();

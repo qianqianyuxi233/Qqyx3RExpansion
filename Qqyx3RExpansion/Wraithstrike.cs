@@ -98,7 +98,7 @@ internal static class Wraithstrike {
         BuffConfigurator.New("WraithstrikeBuff", BuffGuid)
             // 只复制字段：Stacking = Replace、Frequency = Rounds
             .CopyFrom(BlueprintTool.GetRef<BlueprintBuffReference>(DimensionStrikeBuffGuid), c => false)
-            .SetIcon(BlueprintTool.Get<BlueprintAbility>(UmbralStrikeGuid).Icon)                 // 图标：暗影打击
+            .SetIcon(IconLoader.Load("Art2026/wraithstrike.png"))                 // 图标：暗影打击
             .SetDisplayName(LocalizationTool.CreateString("Wraithstrike.Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Wraithstrike.Buff.Description", SpellDescription))
             .OnConfigure(bp => {
@@ -123,7 +123,7 @@ internal static class Wraithstrike {
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(DimensionStrikeAbilityGuid), c => false)
             // 次元打击是 Extraordinary 能力，法术这里要改成 Spell
             .SetType(AbilityType.Spell)
-            .SetIcon(BlueprintTool.Get<BlueprintAbility>(UmbralStrikeGuid).Icon)
+            .SetIcon(IconLoader.Load("Art2026/wraithstrike.png"))
             // 变化系
             .AddComponent(new SpellComponent {
                 name = "$Wraithstrike$SpellComponent",

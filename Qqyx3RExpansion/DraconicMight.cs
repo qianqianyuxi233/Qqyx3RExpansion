@@ -71,12 +71,12 @@ internal static class DraconicMight {
     }
 
     private static void ConfigureBuff() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(BullsStrengthGuid);
+        var icon = IconLoader.Load("Art2026/draconic_might.png");
 
         BuffConfigurator.New("DraconicMightBuff", BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("DraconicMight.Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("DraconicMight.Buff.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .OnConfigure(bp => {
                 bp.Components = new List<BlueprintComponent> {
                     new AddStatBonus {
@@ -132,6 +132,7 @@ internal static class DraconicMight {
         AbilityConfigurator.New("DraconicMight", SpellGuid)
             // 只复制字段：Range = Touch、ActionType = Standard、动画、可用超魔
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(BullsStrengthGuid), c => false)
+            .SetIcon(IconLoader.Load("Art2026/draconic_might.png"))
             .AddComponent(new SpellComponent {
                 name = "$DraconicMight$SpellComponent",
                 School = SpellSchool.Transmutation,

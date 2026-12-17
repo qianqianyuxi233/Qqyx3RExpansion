@@ -63,7 +63,7 @@ internal static class PsionL6Null {
 #if QQYX_3R_112
         var icon = PsionL5.Icon(Id);
         var native = BlueprintTool.Get<BlueprintAbilityAreaEffect>("eb638d89e10248fa857fc3a169974308");
-        var arcaneIcon = PsionPowers.RequireIcon("icon_arcane_antimagic_field.png");
+        var arcaneIcon = IconLoader.Load("Art2026/antimagic_field.png") ?? PsionPowers.RequireIcon("icon_arcane_antimagic_field.png");
         SafeSentinel = BuffConfigurator.New("QqyxL6Null.Sentinel", Sentinel).Configure();
         // Retain the old marker blueprint only for migration from prior test saves.
         MemberBuff = BuffConfigurator.New("QqyxL6Null.Membership", Member)

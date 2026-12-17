@@ -114,6 +114,7 @@ internal static class Recitation {
         BuffConfigurator.New("RecitationBuff", BuffGuid)
             // 只复制字段：图标（祈祷术图标）、Stacking = Replace、Frequency = Rounds
             .CopyFrom(BlueprintTool.GetRef<BlueprintBuffReference>(PrayerBuffGuid), c => false)
+            .SetIcon(IconLoader.Load("Art2026/recitation.png"))
             .SetDisplayName(LocalizationTool.CreateString("Recitation.Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Recitation.Buff.Description", SpellDescription))
             .OnConfigure(bp => {
@@ -153,6 +154,7 @@ internal static class Recitation {
     private static void ConfigureSubSpell() {
         AbilityConfigurator.New("RecitationBuffAbility", SubSpellGuid)
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(PrayerBuffAbilityGuid), c => false)
+            .SetIcon(IconLoader.Load("Art2026/recitation.png"))
             .AddComponent(new SpellComponent {
                 name = "$Recitation$SubSpellComponent",
                 School = SpellSchool.Conjuration,
@@ -219,6 +221,7 @@ internal static class Recitation {
             // 只复制字段：图标（祈祷术）、Range = Personal、ActionType = Standard、
             // 可用超魔、持续时间文案（1 轮/等级）
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(PrayerGuid), c => false)
+            .SetIcon(IconLoader.Load("Art2026/recitation.png"))
             // 增益光环不该过法术抗力（照抄祈祷术会带过来 SR = 可）
             .OnConfigure(bp => bp.SpellResistance = false)
             // 咒法系（3.5 原文是「咒法系（创造）」，游戏的 SpellComponent 只记学派）

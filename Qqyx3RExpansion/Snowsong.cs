@@ -80,12 +80,12 @@ internal static class Snowsong {
     }
 
     private static void ConfigureBuff() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(IconSourceGuid);
+        var icon = IconLoader.Load("Art2026/snowsong.png");
 
         BuffConfigurator.New("SnowsongBuff", BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("Snowsong.Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Snowsong.Buff.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .OnConfigure(bp => {
                 bp.Components = new List<BlueprintComponent> {
                     // ① 魅力 +4 士气
@@ -229,7 +229,7 @@ internal static class Snowsong {
             })
             .AddToSpellList(BardSpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(BardSpellListGuid))
             // 法术本体的图标必须显式覆盖：CopyFrom(祈祷术) 会把祈祷术的图标一起带过来
-            .SetIcon(BlueprintTool.Get<BlueprintAbility>(IconSourceGuid)?.Icon)
+            .SetIcon(IconLoader.Load("Art2026/snowsong.png"))
             .SetDisplayName(LocalizationTool.CreateString("Snowsong.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("Snowsong.Description", SpellDescription))
             .OnConfigure(bp => {

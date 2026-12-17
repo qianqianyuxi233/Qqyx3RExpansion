@@ -20,7 +20,7 @@ internal static class PsionM4Expanded {
 
     internal static void Configure() {
         if (Feature != null) return;
-        Feature = FeatureConfigurator.New("QqyxPsionM4.ExpandedKnowledge", Blueprint)
+        Feature = FeatureConfigurator.New("QqyxPsionM4.ExpandedKnowledge", Blueprint).SkipAddToSelections()
             .SetDisplayName(PsionClass.L("M4.ExpandedKnowledge.Name", "Expanded Knowledge", "扩展知识"))
             .SetDescription(PsionClass.L("M4.ExpandedKnowledge.Desc",
                 "Requires ML 3. Each time you take this feat, learn one additional psionic power at least one power rank below the highest rank you can manifest. Powers from other disciplines are eligible. Pick an unknown power from the Expanded Knowledge section of the psionics panel.",

@@ -67,9 +67,9 @@ internal static class PsionL5 {
         Main.Log?.Log("[Psionics] Fifth rank: 16 registrations; Anticipatory Strike remains unavailable.");
     }
     internal static Sprite Icon(string id) => PsionPowers.RequireIcon("icon_"+id.Replace('-','_')+".png");
-    internal static BuffConfigurator Buff(string id, string guid) {
+    internal static BuffConfigurator Buff(string id, string guid, string variant = null) {
         var power = Powers.Single(x => x.Id == id);
-        return BuffConfigurator.New("QqyxPsionL5Buff."+id, guid)
+        return BuffConfigurator.New("QqyxPsionL5Buff."+id+(variant == null ? "" : "."+variant), guid)
             .SetDisplayName(PsionClass.L("L5.Buff."+id, power.En, power.Zh)).SetIcon(Icon(id))
             .OnConfigure(bp => bp.Stacking = StackingType.Replace);
     }

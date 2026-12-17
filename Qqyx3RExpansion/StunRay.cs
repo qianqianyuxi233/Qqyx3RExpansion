@@ -47,7 +47,7 @@ internal static class StunRay {
         + "若目标通过强韧豁免，则只会被震慑 1 轮。";
 
     internal static void Configure() {
-        var icon = IconLoader.Load("StunRay.jpg");
+        var icon = IconLoader.Load("Art2026/stun_ray.png");
 
         // 1) 震慑 buff
         BuffConfigurator.New("StunRayStunBuff", StunBuffGuid)

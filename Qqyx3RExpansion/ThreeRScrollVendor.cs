@@ -58,6 +58,7 @@ internal static class ThreeRScrollVendor {
         new(ThreeRPolymorphSpells.AlterGuid,2),new(ThreeRPolymorphSpells.PolymorphGuid,4),
         new(ThreeRPolymorphSpells.DraconicGuid,5),
         new(PsionL6Null.Arcane,6),new(ArcaneTimeStop.SpellGuid,9),
+        new(Bardic3R.BardicCourageExtras.BoostSpell,1),new(Bardic3R.BardicCacophony.SpellId,3),
     };
     private static readonly Dictionary<string,BlueprintItemEquipmentUsable> Items=new(StringComparer.Ordinal);
     private static bool ready;

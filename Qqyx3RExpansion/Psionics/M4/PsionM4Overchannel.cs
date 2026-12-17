@@ -19,7 +19,7 @@ internal static class PsionM4Overchannel {
 
     internal static void Configure() {
         if (Feature != null) return;
-        Feature = FeatureConfigurator.New("QqyxM4.Overchannel", Guid)
+        Feature = FeatureConfigurator.New("QqyxM4.Overchannel", Guid).SkipAddToSelections()
             .SetDisplayName(PsionClass.L("M4.Overchannel.Name", "Overchannel", "超限显能"))
             .SetDescription(PsionClass.L("M4.Overchannel.Description",
                 "Choose a boost for each manifestation. At character level 1, you can increase effective ML by 1 and take 1d8 damage; at level 8 you may instead choose +2 and 3d8; at level 15 you may instead choose +3 and 5d8. The higher ML affects this manifestation's PP spending limit, caster/manifester level, duration, damage, range and resistance check. It does not alter your SML, powers known, learning prerequisites or maximum PP.",

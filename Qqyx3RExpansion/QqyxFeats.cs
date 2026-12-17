@@ -95,14 +95,14 @@ internal static class QqyxFeats {
 
     private static BlueprintFeature ConfigureShadowBlade() {
         // 图标借「剑术优雅」—— 不和前置的武器娴熟撞图
-        var iconSource = BlueprintTool.Get<BlueprintFeature>(ShadowBladeIconGuid);
+        var shadowIcon = IconLoader.Load("Art2026/shadow_blade.png");
 
         return FeatureConfigurator.New("ShadowBlade", ShadowBladeGuid).SkipAddToSelections()
             .SetDisplayName(LocalizationTool.CreateString("ShadowBlade.Name", "影之刃"))
             .SetDescription(LocalizationTool.CreateString("ShadowBlade.Description",
                 "当你手持娴熟武器、并以「武器娴熟」的方式攻击时，"
                 + "你可以把敏捷调整值作为加值加到伤害检定上。"))
-            .SetIcon(iconSource == null ? null : iconSource.Icon)
+            .SetIcon(shadowIcon)
             .AddComponent(new ShadowBladeDamage {
                 name = "$ShadowBlade$Damage",
                 m_FinesseFeat = BlueprintTool.GetRef<BlueprintUnitFactReference>(WeaponFinesseGuid),
@@ -118,7 +118,7 @@ internal static class QqyxFeats {
 
     private static BlueprintFeature ConfigureWoodlandArcher() {
         // 图标借「精通精准射击」—— 不和前置的近程射击撞图
-        var icon = BlueprintTool.Get<BlueprintFeature>(WoodlandArcherIconGuid);
+        var icon = IconLoader.Load("Art2026/woodland_archer.png");
 
         // 「距离修正」：**每次远程失手挂一层**，每层 +4 攻击加值、持续 1 轮。
         // Stacking = Stack 让各层独立生效 —— 失手两次就是 +8。
@@ -127,7 +127,7 @@ internal static class QqyxFeats {
             .SetDisplayName(LocalizationTool.CreateString("WoodlandArcherMarker.Name", "距离修正"))
             .SetDescription(LocalizationTool.CreateString("WoodlandArcherMarker.Description",
                 "你的远程攻击刚刚失手。本轮剩余时间内，你的攻击检定获得 +4 加值。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .OnConfigure(bp => bp.Stacking = StackingType.Stack)
             .AddComponent(new AddStatBonus {
                 name = "$WoodlandArcher$AttackBonus",
@@ -144,7 +144,7 @@ internal static class QqyxFeats {
                 "你获得「距离修正」战术机动：\n"
                 + "当你进行一次远程攻击并失手后，在本轮剩余时间内，你的攻击检定获得 +4 加值。\n"
                 + "多次失手可以累加。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             // 远程攻击失手 → 挂一层 1 轮的「距离修正」
             .AddComponent(new AddInitiatorAttackWithWeaponTrigger {
                 name = "$WoodlandArcher$OnMiss",
@@ -194,8 +194,7 @@ internal static class QqyxFeats {
 
     private static BlueprintFeature ConfigureRecklessCharge() {
         // 图标借「勇猛冲锋」—— 不和前置的猛力攻击撞图
-        var iconSource = BlueprintTool.Get<BlueprintFeature>(RecklessChargeIconGuid);
-        var icon = iconSource == null ? null : iconSource.Icon;
+        var icon = IconLoader.Load("Art2026/reckless_charge.png");
 
         // ① 效果 buff：真正做「加攻击加值 / 扣 AC」的组件挂在它上面
         var buff = BuffConfigurator.New("RecklessChargeBuff", RecklessChargeBuffGuid)
@@ -244,7 +243,7 @@ internal static class QqyxFeats {
     // ==================== 绿缚召唤 ====================
 
     private static BlueprintFeature ConfigureGreenboundSummoning() {
-        var icon = BlueprintTool.Get<BlueprintFeature>(GreenboundIconGuid);
+        var icon = IconLoader.Load("Art2026/greenbound_summoning.png");
 
         // 绿缚模板 buff：由 GreenboundSummoning 组件在召唤时挂到召唤物身上，
         // 时长取召唤持续时间（见 QqyxFeatsComponents.cs 的类注释）。
@@ -253,7 +252,7 @@ internal static class QqyxFeats {
             .SetDescription(LocalizationTool.CreateString("GreenboundBuff.Description",
                 "绿缚生物：力量 +6、敏捷 +2、体质 +4；天生防御 +6；"
                 + "伤害减免 10/魔法与挥砍；寒冷抗力 10、电击抗力 10；快速医疗 3。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .OnConfigure(bp => {
                 bp.Components = new List<BlueprintComponent> {
                     // 属性加值（3.5 模板加值无类型，故用可叠加的无类型修正）
@@ -333,7 +332,7 @@ internal static class QqyxFeats {
                 "你以「召唤自然盟友」召来的生物，在召唤法术持续期间获得绿缚模板：\n"
                 + "力量 +6、敏捷 +2、体质 +4；天生防御 +6；"
                 + "伤害减免 10/魔法与挥砍；寒冷抗力 10、电击抗力 10；快速医疗 3。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new GreenboundSummoning {
                 name = "$GreenboundSummoning$Hook",
                 m_GreenboundBuff = buff.ToReference<BlueprintBuffReference>(),

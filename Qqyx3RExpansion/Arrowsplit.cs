@@ -60,7 +60,7 @@ internal static class Arrowsplit {
         + "你必须在施放本法术的当轮内射出，否则法术消散。";
 
     internal static void Configure() {
-        var icon = IconLoader.Load("Arrowsplit.jpg");
+        var icon = IconLoader.Load("Art2026/arrowsplit.png");
 
         BuffConfigurator.New("ArrowsplitBuff", BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("Arrowsplit.Buff.Name", SpellName))

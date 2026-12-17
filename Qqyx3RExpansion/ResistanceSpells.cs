@@ -110,6 +110,7 @@ internal static class ResistanceSpells {
         BuffConfigurator.New(blueprintName + "Buff", buffGuid)
             // 只复制字段：图标（提升抗力图标）、Stacking = Replace、m_Flags = StayOnDeath
             .CopyFrom(BlueprintTool.GetRef<BlueprintBuffReference>(ResistanceBuffGuid), c => false)
+            .SetIcon(blueprintName == "ResistanceGreater" ? IconLoader.Load("Art2026/greater_resistance.png") : IconLoader.Load("Art2026/superior_resistance.png"))
             .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Buff.Name", displayName))
             .SetDescription(LocalizationTool.CreateString(blueprintName + ".Buff.Description", description))
             .OnConfigure(bp => {
@@ -130,6 +131,7 @@ internal static class ResistanceSpells {
         var config = AbilityConfigurator.New(blueprintName, spellGuid)
             // 只复制字段：图标、距离 = 接触、施法时间 = 标准动作
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(ResistanceGuid), c => false)
+            .SetIcon(blueprintName == "ResistanceGreater" ? IconLoader.Load("Art2026/greater_resistance.png") : IconLoader.Load("Art2026/superior_resistance.png"))
             // 防护系
             .AddComponent(new SpellComponent {
                 name = "$" + blueprintName + "$SpellComponent",

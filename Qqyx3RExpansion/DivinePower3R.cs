@@ -109,6 +109,7 @@ internal static class DivinePower3R {
         BuffConfigurator.New("DivinePower3RBuff", BuffGuid)
             // 只复制字段，不复制任何组件 —— 避免与原版神能共享组件实例
             .CopyFrom(BlueprintTool.GetRef<BlueprintBuffReference>(DivinePowerBuffGuid), c => false)
+            .SetIcon(IconLoader.Load("Art2026/divine_power.png"))
             .SetDisplayName(LocalizationTool.CreateString("DivinePower3R.Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("DivinePower3R.Buff.Description", SpellDescription))
             .OnConfigure(bp => {
@@ -168,6 +169,7 @@ internal static class DivinePower3R {
         AbilityConfigurator.New("DivinePower3R", SpellGuid)
             // 只复制字段，不复制组件（原版 7 个 SpellListComponent 由 AddToSpellList 负责）
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(DivinePowerGuid), c => false)
+            .SetIcon(IconLoader.Load("Art2026/divine_power.png"))
             // 法术学派与技能：塑能系（与原版神能一致）
             .AddComponent(new SpellComponent {
                 name = "$3rDivinePower$SpellComponent",

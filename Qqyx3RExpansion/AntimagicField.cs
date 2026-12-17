@@ -57,7 +57,7 @@ internal static class AntimagicField {
         + "召唤生物与虚体不死生物进入力场时会消失。";
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.AntimagicFieldAbility.ToString());
+        var icon = IconLoader.Load("Art2026/antimagic_field.png");
 
         // 1) 区域效果：10 尺 = 2 格
         // 压制效果复用游戏自带的反魔场 buff（AntimagicFieldEffectBuff，10adb6e2…）：
@@ -78,7 +78,7 @@ internal static class AntimagicField {
             .SetDescription(LocalizationTool.CreateString("AntimagicField.Buff.Description",
                 "你周围 10 尺内的空间不受大多数魔法效应影响。\n"
                 + "召唤生物与虚体不死生物进入力场时会消失。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new AddAreaEffect {
                 name = "$AntimagicField$Area",
                 m_AreaEffect = BlueprintTool.GetRef<BlueprintAbilityAreaEffectReference>(AreaGuid),
@@ -89,7 +89,7 @@ internal static class AntimagicField {
         AbilityConfigurator.New("AntimagicField", SpellGuid)
             .SetDisplayName(LocalizationTool.CreateString("AntimagicField.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("AntimagicField.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Personal)
             .SetActionType(UnitCommand.CommandType.Standard)

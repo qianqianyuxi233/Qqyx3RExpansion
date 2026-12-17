@@ -70,12 +70,12 @@ internal static class Conviction {
     /// <summary>信念 Buff：三个豁免的士气加值（可被群体信念复用）。</summary>
     internal static void ConfigureBuff(string blueprintName = "ConvictionBuff", string guid = BuffGuid,
                                         string nameKey = "Conviction") {
-        var icon = BlueprintTool.Get<BlueprintAbility>(ResistanceGuid);
+        var icon = IconLoader.Load("Art2026/conviction.png");
 
         BuffConfigurator.New(blueprintName, guid)
             .SetDisplayName(LocalizationTool.CreateString(nameKey + ".Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString(nameKey + ".Buff.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .OnConfigure(bp => {
                 bp.Components = new List<BlueprintComponent> {
                     // rank = 2 + CL/6，上限 5（StartPlusDivStep: 1 + (CL - (-6)) / 6）
@@ -128,6 +128,7 @@ internal static class Conviction {
         AbilityConfigurator.New("Conviction", SpellGuid)
             // 只复制字段：Range = Touch、ActionType = Standard、动画、可用超魔
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(ResistanceGuid), c => false)
+            .SetIcon(IconLoader.Load("Art2026/conviction.png"))
             .AddComponent(new SpellComponent {
                 name = "$Conviction$SpellComponent",
                 School = SpellSchool.Abjuration,

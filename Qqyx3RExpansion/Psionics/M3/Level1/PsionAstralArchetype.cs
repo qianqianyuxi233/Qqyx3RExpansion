@@ -27,7 +27,7 @@ internal static class PsionAstralArchetype {
             .SetDisplayName(PsionClass.L("Astral.Boost.Name","Boost Construct","增强构装"))
             .SetDescription(PsionClass.L("Astral.Boost.Desc","When creating an astral construct, select one extra ability from a menu already represented among its base abilities. You may take this feat repeatedly; each rank adds one such choice.",
                 "创造星质构装体时，可额外选择一项能力，须来自该构装体已选择基础能力的选单。此专长可反复选择，每级多选一项。"))
-            .SetIcon(PsionPowers.RequireIcon("icon_astral_construct.png")).SetGroups(FeatureGroup.Feat).SetRanks(40).AddComponent(new QqyxM4PrerequisitePowerReserve()).Configure();
+            .SetIcon(IconLoader.Load("Art2026/boost_construct.png")).SetGroups(FeatureGroup.Feat).SetRanks(40).AddComponent(new QqyxM4PrerequisitePowerReserve()).Configure();
     }
 
     internal static void ConfigureArchetype(BlueprintCharacterClass psion, string bonusAtFive) {

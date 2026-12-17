@@ -62,7 +62,7 @@ internal static class Iaijutsu {
     private static UnityEngine.Sprite Icon() {
         try {
             var sneakAttack = BlueprintTool.Get<BlueprintFeature>(FeatureRefs.SneakAttack.ToString());
-            return sneakAttack == null ? null : sneakAttack.Icon;
+            return IconLoader.Load("Art2026/iaijutsu_focus.png");
         } catch {
             return null;
         }

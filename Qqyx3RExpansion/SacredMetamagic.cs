@@ -167,16 +167,28 @@ internal static class SacredMetamagic {
                 continue;
             }
 
-            var icon = prerequisite.Icon;
+            var icon = variant.Key switch {
+                "Bolstered" => IconLoader.Load("Art2026/sacred_bolstered.png"),
+                "Empower" => IconLoader.Load("Art2026/sacred_empower.png"),
+                "Extend" => IconLoader.Load("Art2026/sacred_extend.png"),
+                "Maximize" => IconLoader.Load("Art2026/sacred_maximize.png"),
+                "Persistent" => IconLoader.Load("Art2026/sacred_persistent.png"),
+                "Quicken" => IconLoader.Load("Art2026/sacred_quicken.png"),
+                "Reach" => IconLoader.Load("Art2026/sacred_reach.png"),
+                "Selective" => IconLoader.Load("Art2026/sacred_selective.png"),
+                "Intensified" => IconLoader.Load("Art2026/sacred_intensified.png"),
+                "Persistent3R" => IconLoader.Load("Art2026/sacred_persistent3r.png"),
+                _ => IconLoader.Load("Art2026/sacred_metamagic.png")
+            };
             var buff = ConfigureBuff(variant, icon);
             var ability = ConfigureAbility(variant, buff, icon);
             options.Add(ConfigureFeat(variant, ability, icon));
             built++;
         }
 
-        var selectionIcon = BlueprintTool.Get<BlueprintAbility>(ChannelEnergyAbilityGuid).Icon;
+        var selectionIcon = IconLoader.Load("Art2026/sacred_metamagic.png");
 
-        var selection = FeatureSelectionConfigurator.New("SacredMetamagicSelection", SelectionGuid)
+        var selection = FeatureSelectionConfigurator.New("SacredMetamagicSelection", SelectionGuid).SkipAddToSelections()
             .SetDisplayName(LocalizationTool.CreateString("SacredMetamagic.Name", "神圣超魔"))
             .SetDescription(LocalizationTool.CreateString("SacredMetamagic.Description",
                 "你可以把引导能量的力量灌注进神术，让它更强。\n"

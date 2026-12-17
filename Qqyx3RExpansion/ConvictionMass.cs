@@ -63,6 +63,7 @@ internal static class ConvictionMass {
         AbilityConfigurator.New("ConvictionMass", SpellGuid)
             // 只复制字段：图标、ActionType = Standard、动画、可用超魔
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(FeatherStepMassGuid), c => false)
+            .SetIcon(IconLoader.Load("Art2026/conviction_mass.png"))
             .AddComponent(new SpellComponent {
                 name = "$ConvictionMass$SpellComponent",
                 School = SpellSchool.Abjuration,

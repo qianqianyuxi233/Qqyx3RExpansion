@@ -45,7 +45,7 @@ internal static class PsionL5Buffer {
     internal static void Configure() {
         var p=PsionL5.Powers.Single(x=>x.Id==Id);
         simple=PsionL5.Buff(Id,Guard).Configure();
-        withPush=PsionL5.Buff(Id,GuardPush).AddComponent(new AddFacts {
+        withPush=PsionL5.Buff(Id,GuardPush,"push").AddComponent(new AddFacts {
             m_Facts=new[]{BlueprintTool.GetRef<BlueprintUnitFactReference>(Push)},
         }).Configure();
         PsionicAbilityAdapter.RegisterPower(new PsionicPowerDefinition(Id,9,false,false,

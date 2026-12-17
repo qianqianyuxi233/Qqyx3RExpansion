@@ -36,6 +36,7 @@ internal sealed record ManifestPlan(PsionicSource Source, PsionicPowerDefinition
     int OverchannelDamageDice = -1, bool Maximized = false, bool Quickened = false, bool Twinned = false) {
     // Cost is the manifestation cost, without feat surcharge; existing power effects
     // use it as the augmentation budget. Only the transaction should use TotalCost.
+    internal int TrueNameBonus { get; init; }
     internal int LinkUsed=>PsionicManifesting.LinkUsed(Cost-Power.BaseCost,LinkShards);
     internal int TotalCost=>Cost+Options.MetaCost-PsionicManifesting.LinkCredit(Cost-Power.BaseCost,LinkShards);
     internal PsionicCastOptions Options=>new(Cost-Power.BaseCost,MenuOption,Overchannel,Empowered,Extended,LinkShards,Maximized,Quickened,Twinned);

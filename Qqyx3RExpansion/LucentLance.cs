@@ -50,7 +50,7 @@ internal static class LucentLance {
         + "并受到每施法者等级 1d6（最多 15d6）的伤害。";
 
     internal static void Configure() {
-        var icon = IconLoader.Load("LucentLance.jpg");
+        var icon = IconLoader.Load("Art2026/lucent_lance.png");
 
         // 1) 目盲 / 目眩 buff
         BuffConfigurator.New("LucentLanceBlindBuff", BlindBuffGuid)

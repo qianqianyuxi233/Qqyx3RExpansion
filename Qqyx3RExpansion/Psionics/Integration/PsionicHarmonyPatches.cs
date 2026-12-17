@@ -8,6 +8,7 @@ using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.RuleSystem.Rules.Abilities;
 using Kingmaker.RuleSystem.Rules;
+using Kingmaker.RuleSystem;
 using Kingmaker.UnitLogic.Abilities.Blueprints;
 using Kingmaker.Utility;
 using Kingmaker.UnitLogic.Commands;
@@ -23,6 +24,52 @@ internal static class PsionicHarmonyPatches {
     private sealed record Preview(AbilityData Ability, ManifestPlan Plan);
     [ThreadStatic] private static UnitUseAbility acting;
     [ThreadStatic] private static Preview validating;
+#if QQYX_3R_112
+    private sealed record InstantCast(AbilityData Ability, TargetWrapper Target, PsionicResourceTransaction Transaction);
+    [ThreadStatic] private static InstantCast instantCast;
+
+    // Called only by the narrowly scoped, out-of-combat Bubble Buffs fast engine adapter.
+    // The psionic system owns planning, reservations and charging; Bubble sees no PP.
+    internal static RuleCastSpell CastQueuedBeneficialPower(AbilityData ability, TargetWrapper target) {
+        var caster = ability?.Caster?.Unit;
+        var unit = target?.Unit;
+        if (instantCast != null || caster is not { IsInGame: true, IsPlayerFaction: true, IsInCombat: false }
+            || unit is not { IsInGame: true, IsInCombat: false } || caster.State.IsDead || unit.State.IsDead
+            || (caster != unit && !caster.IsAlly(unit)) || ability.SourceItem != null
+            || ability.RequireMaterialComponent || !ability.IsAvailable
+            || !PsionicAbilityAdapter.TryPlan(ability, out var plan)
+            || !ValidTarget(plan, target, caster) || !NativeCanTarget(ability, target, plan)
+            || caster.Get<UnitPartPsionicPool>() is not { } pool) return null;
+        var tx = PsionicResourceTransaction.Begin(pool, plan);
+        if (tx == null) return null;
+        var prior = validating;
+        try {
+            validating = new Preview(ability, plan);
+            instantCast = new InstantCast(ability, target, tx);
+            return Rulebook.Trigger(new RuleCastSpell(ability, target));
+        } finally {
+            instantCast = null;
+            validating = prior;
+            tx.Release(PsionicOutcome.Interrupted);
+        }
+    }
+
+    private static bool DeliverInstant(InstantCast fast, AbilityExecutionContext context) {
+        var plan = fast.Transaction.Plan;
+        var caster = fast.Ability.Caster.Unit;
+        if (fast.Transaction.State != PsionicSettlement.Pending
+            || context?.ClickedTarget?.Unit != fast.Target.Unit || caster.IsInCombat
+            || !PsionicAbilityAdapter.TryPlan(fast.Ability, out var current, plan.Options, fast.Transaction)
+            || current.TotalCost != plan.TotalCost || current.Source.ManifesterLevel != plan.Source.ManifesterLevel
+            || current.DifficultyClass != plan.DifficultyClass
+            || !ValidTarget(plan, fast.Target, caster) || !NativeCanTarget(fast.Ability, fast.Target, plan)
+            || !fast.Transaction.Commit(PsionicOutcome.Delivered)) return false;
+        Delivered.Add(context, plan);
+        Trace($"Committed {plan.TotalCost} before instant buff delivery");
+        PsionM4Overchannel.Pay(context, plan);
+        return true;
+    }
+#endif
 
     internal static bool TryGetCommandPlan(AbilityData ability, out ManifestPlan plan) {
         if (validating != null && ReferenceEquals(validating.Ability, ability)) {
@@ -94,7 +141,12 @@ internal static class PsionicHarmonyPatches {
     [ThreadStatic] private static UnitUseAbility starting;
     private sealed record StartScope(Preview Preview, UnitUseAbility Starting);
     internal static bool HasReservation(AbilityData ability) =>
-        ReservedFor(acting, ability) || ReservedFor(starting, ability);
+        ReservedFor(acting, ability) || ReservedFor(starting, ability)
+#if QQYX_3R_112
+        || (instantCast is { } fast && ReferenceEquals(fast.Ability, ability)
+            && fast.Transaction.State == PsionicSettlement.Pending)
+#endif
+        ;
 
     private static bool ReservedFor(UnitUseAbility command, AbilityData ability) => command != null
         && ReferenceEquals(command.Ability, ability)
@@ -209,6 +261,10 @@ internal static class PsionicHarmonyPatches {
     private static class Deliver {
         private static bool Prefix(AbilityData __instance, AbilityExecutionContext context,ref AbilityExecutionProcess __result) {
             if (!IsPower(__instance)) return true;
+#if QQYX_3R_112
+            if (instantCast is { } fast && ReferenceEquals(fast.Ability, __instance))
+                return DeliverInstant(fast, context);
+#endif
             if (acting == null || !ReferenceEquals(acting.Ability, __instance)
                 || !Active.TryGetValue(acting, out var transaction)
                 || !PsionicAbilityAdapter.TryPlan(__instance, out var current,
@@ -280,12 +336,16 @@ internal static class PsionicHarmonyPatches {
         }
     }
     [HarmonyPatch(typeof(RuleSpellResistanceCheck), nameof(RuleSpellResistanceCheck.OnTrigger))]
-    private static class ElectricPenetration {
+    private static class PowerResistanceModifiers {
         private static void Prefix(RuleSpellResistanceCheck __instance) {
-            var ability = __instance.Context?.SourceAbilityContext?.Ability;
+            if (__instance.Context?.SourceAbilityContext is not { } source) return;
+            var ability = source.Ability;
             if (PsionicAbilityAdapter.Mark(ability) is { Energy:PsionEnergy.Electricity, PowerId:not "energy-barrage" })
                 __instance.AddSpellPenetration(2);
-            if (__instance.Context?.SourceAbilityContext is { } context && TryGetPlan(context,out var plan) && plan.Power.Id==PsionL5.Baleful) __instance.AddSpellPenetration((plan.Cost-9)/2);
+            bool hasPlan = TryGetPlan(source, out var plan);
+            int trueName = hasPlan ? plan.TrueNameBonus : PsionicAbilityAdapter.TrueNamePenetration(ability, __instance.Initiator);
+            if (trueName > 0) __instance.AddSpellPenetration(trueName);
+            if (hasPlan && plan.Power.Id == PsionL5.Baleful) __instance.AddSpellPenetration((plan.Cost - 9) / 2);
         }
     }
     [HarmonyPatch(typeof(RuleCastSpell), nameof(RuleCastSpell.OnTrigger))]

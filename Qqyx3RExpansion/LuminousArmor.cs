@@ -102,7 +102,8 @@ internal static class LuminousArmor {
 
     internal static void Configure() {
         // 图标：原版「法师护甲」的图标（法术与 buff 共用同一个 Sprite）
-        var icon = BlueprintTool.Get<BlueprintBuff>(MageArmorBuffGuid).Icon;
+        var icon = IconLoader.Load("Art2026/luminous_armor.png");
+        var greaterIcon = IconLoader.Load("Art2026/greater_luminous_armor.png");
 
         ConfigureBuff("LuminousArmorBuff", BuffGuid, SpellName,
             SpellDescription + string.Format(CommonDescription, "1d2"), ArmorBonus, icon);
@@ -110,10 +111,10 @@ internal static class LuminousArmor {
             SpellDescription + string.Format(CommonDescription, "1d2"), SpellLevel, DiceType.D2, icon);
 
         ConfigureBuff("GreaterLuminousArmorBuff", GreaterBuffGuid, GreaterSpellName,
-            GreaterSpellDescription + string.Format(CommonDescription, "1d3"), GreaterArmorBonus, icon);
+            GreaterSpellDescription + string.Format(CommonDescription, "1d3"), GreaterArmorBonus, greaterIcon);
         ConfigureSpell("GreaterLuminousArmor", GreaterSpellGuid, GreaterBuffGuid, GreaterSpellName,
             GreaterSpellDescription + string.Format(CommonDescription, "1d3"),
-            GreaterSpellLevel, DiceType.D3, icon);
+            GreaterSpellLevel, DiceType.D3, greaterIcon);
     }
 
     /// <summary>

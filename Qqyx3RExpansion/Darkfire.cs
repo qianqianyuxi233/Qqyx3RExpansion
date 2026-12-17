@@ -175,7 +175,7 @@ internal static class Darkfire {
                 bp.m_OverrideDamageDice = true;
                 bp.m_DamageDice = new DiceFormula(0, DiceType.Zero);
                 bp.m_Enchantments = new BlueprintWeaponEnchantmentReference[0];
-                bp.m_Icon = BlueprintTool.Get<BlueprintAbility>(FireBlastAbilityGuid).Icon;
+                bp.m_Icon = IconLoader.Load("Art2026/darkfire.png");
                 // 必须给投射物：没有它，远程攻击的战斗日志与伤害飘字都不会出现
                 bp.m_VisualParameters.m_Projectiles = new[] {
                     BlueprintTool.GetRef<BlueprintProjectileReference>(ProjectileGuid),
@@ -246,7 +246,7 @@ internal static class Darkfire {
         }
 
         BuffConfigurator.New(blueprintName, guid)
-            .SetIcon(BlueprintTool.Get<BlueprintAbility>(FireBlastAbilityGuid).Icon)
+            .SetIcon(IconLoader.Load("Art2026/darkfire.png"))
             .SetDisplayName(LocalizationTool.CreateString(blueprintName + ".Name", SpellName))
             .SetDescription(LocalizationTool.CreateString(blueprintName + ".Description", BuffDescription))
             .OnConfigure(bp => {
@@ -328,7 +328,7 @@ internal static class Darkfire {
             // 只复制字段：Range = Personal、Animation = Self、AnimationStyle = CastActionSelf
             .CopyFrom(BlueprintTool.GetRef<BlueprintAbilityReference>(DivinePowerGuid), c => false)
             .SetType(AbilityType.Spell)
-            .SetIcon(BlueprintTool.Get<BlueprintAbility>(FireBlastAbilityGuid).Icon)
+            .SetIcon(IconLoader.Load("Art2026/darkfire.png"))
             .AddComponent(new SpellComponent {
                 name = "$Darkfire$SpellComponent",
                 School = SpellSchool.Evocation,

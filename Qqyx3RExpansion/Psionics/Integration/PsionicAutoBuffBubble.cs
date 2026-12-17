@@ -6,6 +6,8 @@ using BlueprintCore.Utils;
 using HarmonyLib;
 using Kingmaker.Blueprints;
 using Kingmaker.EntitySystem.Entities;
+using Kingmaker.RuleSystem.Rules.Abilities;
+using Qqyx3RExpansion.Polymorph3R;
 using Kingmaker.UnitLogic.Abilities;
 using Kingmaker.UnitLogic.Commands;
 using Kingmaker.UnitLogic.Mechanics;
@@ -129,7 +131,7 @@ internal static class PsionicAutoBuffBubble
         var concrete = Required("BuffEffect");
         emptyEffect = AccessTools.Field(combined, "Empty");
         var addBuff = AccessTools.Method(state, "AddBuff");
-        var instant = AccessTools.Method(Required("InstantExecutionEngine"), "CreateSpellCastRoutine", new[] { taskList });
+        var instant = AccessTools.Method(Required("InstantExecutionEngine"), "Cast", new[] { task });
         var animated = AccessTools.Method(Required("AnimatedExecutionEngine"), "CreateSpellCastRoutine", new[] { taskList });
         effectCache = AccessTools.Field(state, "SpellsWithBeneficialBuffs");
         nameCache = AccessTools.Field(state, "SpellNames");
@@ -139,7 +141,7 @@ internal static class PsionicAutoBuffBubble
         longCtor = AccessTools.Constructor(concrete, new[] { typeof(Guid) });
         shortCtor = AccessTools.Constructor(concrete, new[] { typeof(ContextActionApplyBuff) });
         if (addBuff?.GetParameters() is not { Length: 10 } args || args[2].ParameterType != typeof(AbilityData)
-            || instant?.ReturnType != typeof(IEnumerator) || animated?.ReturnType != typeof(IEnumerator)
+            || instant?.ReturnType != typeof(RuleCastSpell) || animated?.ReturnType != typeof(IEnumerator)
             || effectCache == null || nameCache == null || taskAbility?.FieldType != typeof(AbilityData)
             || taskTarget?.FieldType != typeof(TargetWrapper) || emptyEffect?.FieldType != typeof(bool)
             || combinedCtor == null || longCtor == null || shortCtor == null) {
@@ -149,12 +151,13 @@ internal static class PsionicAutoBuffBubble
 
         var harmony = Main.HarmonyInstance;
         var scan = AccessTools.Method(typeof(PsionicAutoBuffBubble), nameof(DescribeEffect));
+        var fast = AccessTools.Method(typeof(PsionicAutoBuffBubble), nameof(HandleInstantPsionicCast));
         var queue = AccessTools.Method(typeof(PsionicAutoBuffBubble), nameof(SeparatePsionicCasts));
         var finish = AccessTools.Method(typeof(PsionicAutoBuffBubble), nameof(AppendPsionicCasts));
         try
         {
             harmony.Patch(addBuff, prefix: new HarmonyMethod(scan));
-            harmony.Patch(instant, prefix: new HarmonyMethod(queue), postfix: new HarmonyMethod(finish));
+            harmony.Patch(instant, prefix: new HarmonyMethod(fast));
             harmony.Patch(animated, prefix: new HarmonyMethod(queue), postfix: new HarmonyMethod(finish));
             // Bubble's ordinary ability queue does not know about PP. It may pick a
             // provider and target, but only the game's native cast spends the pool.
@@ -164,11 +167,9 @@ internal static class PsionicAutoBuffBubble
         catch
         {
             harmony.Unpatch(addBuff, scan);
-            foreach (var engine in new[] { instant, animated })
-            {
-                harmony.Unpatch(engine, queue);
-                harmony.Unpatch(engine, finish);
-            }
+            harmony.Unpatch(instant, fast);
+            harmony.Unpatch(animated, queue);
+            harmony.Unpatch(animated, finish);
             throw;
         }
     }
@@ -180,9 +181,16 @@ internal static class PsionicAutoBuffBubble
         if (!patched) return;
         try
         {
-            if (__2?.Blueprint == null || PsionicAbilityAdapter.Mark(__2) is not { } mark
-                || !Effects.TryGetValue(mark.PowerId, out var info) || __2.Blueprint.HasVariants
+            if (__2?.Blueprint == null || __2.Blueprint.HasVariants
                 || __2.SourceItem != null || __2.Blueprint.StickyTouch != null) return;
+            Effect info;
+            if (PsionicAbilityAdapter.Mark(__2) is { } mark && Effects.TryGetValue(mark.PowerId, out var power)) {
+                info = power;
+            } else if (__2.Blueprint.GetComponent<ThreeRShapeSpellRestriction>() is { } form &&
+                ThreeRPolymorphSpells.SelectedParent(__2) != null &&
+                form.IsAbilityRestrictionPassed(__2)) {
+                info = new Effect(ThreeRShapeRuntime.StableGuid("buff", form.Tier, form.FormId));
+            } else return;
             if (effectCache.GetValue(null) is not IDictionary cache || nameCache.GetValue(null) is not IDictionary names) return;
             Guid ability = Guid.Parse(__2.Blueprint.AssetGuid.ToString());
             // A prior scan can cache a negative result before this bridge is active.
@@ -207,8 +215,24 @@ internal static class PsionicAutoBuffBubble
         }
     }
 
-    // Bubble's Instant engine triggers RuleCastSpell directly and cannot enter the PP reservation path.
-    // Keep normal spells on their selected engine, but route every marked task safely or decline it.
+    // Use the actual fast engine entry point; do not append commands after its coroutine.
+    // Keep ordinary spells on the original Bubble path, including their slot handling.
+    private static bool HandleInstantPsionicCast(object __0, ref RuleCastSpell __result)
+    {
+        if (!patched || __0 == null) return true;
+        var ability = (AbilityData)taskAbility.GetValue(__0);
+        if (PsionicAbilityAdapter.Mark(ability) is not { } marker) return true;
+        try {
+            var target = (TargetWrapper)taskTarget.GetValue(__0);
+            if (Effects.ContainsKey(marker.PowerId) && CanQueue(ability, target))
+                __result = PsionicHarmonyPatches.CastQueuedBeneficialPower(ability, target);
+        } catch (Exception error) {
+            Main.Log?.Warning("[Psionics] Bubble Buffs instant power skipped: " + error.GetBaseException().Message);
+        }
+        return false;
+    }
+
+    // Animated casting still uses ordinary native commands.
     private static void SeparatePsionicCasts(object[] __args, out List<Queued> __state)
     {
         __state = null;

@@ -1,3 +1,4 @@
+using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.JsonSystem;
 using Kingmaker.EntitySystem.Stats;
 using Kingmaker.PubSubSystem;
@@ -29,7 +30,7 @@ public class TrueNameBonus : UnitFactComponentDelegate, IInitiatorRulebookHandle
     public void OnEventDidTrigger(RuleCalculateAbilityParams evt) {
         var caster = evt.Initiator;
         var spell = evt.Spell;
-        if (caster == null || spell?.IsSpell != true || evt.Result == null) {
+        if (caster == null || spell?.IsSpell != true || evt.Result == null || spell.GetComponent<Psionics.PsionicAbilityComponent>() != null) {
             return;
         }
 

@@ -85,7 +85,7 @@ internal static class PsionSkins {
             var itemName = PsionClass.L(key + ".Name", spec.Name, spec.NameZh);
             var details = PsionClass.L(key + ".Description", spec.Details + SlotEn, spec.DetailsZh + SlotZh);
             var item = ItemConfigurator.New("QqyxPsionicSkin." + spec.Kind, Id(100 + i))
-                .SetDisplayNameText(itemName).SetDescriptionText(details).SetIcon(icon)
+                .SetDisplayNameText(itemName).SetDescriptionText(details).SetIcon(IconLoader.Load("Items/" + spec.Icon) ?? icon)
                 .SetCost(spec.Price).SetWeight(spec.Weight).SetForceStackable().Configure();
             Blueprints[i] = item;
 

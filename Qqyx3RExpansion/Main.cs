@@ -187,6 +187,11 @@ public static class Main {
                 ConfigureSafely("Counterspell and Battlemagic Perception", Counterspells.CounterspellContent.Configure);
                 ConfigureSafely("Ring of Spell-Battle", Reactions.ReactionSpellBattleRing.Configure);
                 ConfigureSafely("Belt of Battle", BeltOfBattle.Configure);
+                ConfigureSafely("3R Bardic feats", Bardic3R.ThreeRBardic.Configure);
+                ConfigureSafely("Vest of Legends", Bardic3R.BardVest.Configure);
+                ConfigureSafely("Courage enhancements", () => { Bardic3R.BardicCourageExtras.Configure(); Log?.Log("[Bardic3R] Registered: Courage enhancements"); });
+                ConfigureSafely("Snowflake Wardance", () => { Bardic3R.BardicWardance.Configure(); Log?.Log("[Bardic3R] Registered: Snowflake Wardance"); });
+                ConfigureSafely("Creaking Cacophony", () => { Bardic3R.BardicCacophony.Configure(); Log?.Log("[Bardic3R] Registered: Creaking Cacophony"); });
                 ConfigureSafely("3R Polymorph", Polymorph3R.ThreeRPolymorphSpells.Configure);
                 ConfigureSafely("3R Transfer Forms", Polymorph3R.ThreeRShapeRuntime.ConfigureTransfer);
 #endif
@@ -279,6 +284,8 @@ public static class Main {
         // 缺陷的补偿专长池是 BasicFeatSelection 的快照。这里在延迟配置全部应用完
         // （以及其他 mod 可能也加过专长）之后再同步一次，这样本 mod 和其他 mod
         // 的专长都能出现在缺陷补偿池里。
+        try { FeatPools.Audit(); }
+        catch (Exception e) { Log?.Log("[FeatPools] Audit failed: " + e); }
         Drawbacks.SyncBonusFeats();
 
 

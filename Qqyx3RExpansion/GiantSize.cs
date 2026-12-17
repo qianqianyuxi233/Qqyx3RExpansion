@@ -54,7 +54,7 @@ internal static partial class GiantSize {
         + "力量 +16/+24/+32，敏捷 −2，体质 +4/+4/+12，天防 +3/+7/+12。";
 
     internal static void Configure() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.EnlargePerson.ToString());
+        var icon = IconLoader.Load("Art2026/giant_size.png");
 
         // 1) 三个体型 buff
         var huge = ConfigureBuff("GiantSizeHuge", "巨兽术（超大型）", HugeBuffGuid, Size.Huge,
@@ -68,7 +68,7 @@ internal static partial class GiantSize {
         AbilityConfigurator.New("GiantSize", SpellGuid)
             .SetDisplayName(LocalizationTool.CreateString("GiantSize.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("GiantSize.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Personal)
             .SetActionType(UnitCommand.CommandType.Standard)
@@ -110,14 +110,14 @@ internal static partial class GiantSize {
     }
 
     private static BlueprintBuff ConfigureBuff(string key, string name, string guid, Size size,
-            int strength, int con, int naturalArmor, BlueprintAbility icon) {
+            int strength, int con, int naturalArmor, UnityEngine.Sprite icon) {
         return BuffConfigurator.New(key, guid)
             .SetDisplayName(LocalizationTool.CreateString(key + ".Name", name))
             .SetDescription(LocalizationTool.CreateString(key + ".Description",
                 "你的体型变为" + name.Replace("巨兽术（", "").Replace("）", "")
                 + "：力量 " + (strength >= 0 ? "+" : "") + strength
                 + "，敏捷 −2，体质 +" + con + "，天防 +" + naturalArmor + "。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new ChangeUnitSize {
                 name = "$GiantSize$Size",
                 // Giant Size 设为绝对体型，不像动物异变术那样在原体型上加减。

@@ -114,7 +114,7 @@ internal static class PersistentSpell {
             .SetDisplayName(LocalizationTool.CreateString("PersistentSpell3R.Name", FeatName))
             .SetDescription(LocalizationTool.CreateString("PersistentSpell3R.Description", FeatDescription))
             // 图标照抄原版「超魔（法术顽强）」
-            .SetIcon(BlueprintTool.Get<BlueprintFeature>(OriginalPersistentFeatGuid).Icon)
+            .SetIcon(IconLoader.Load("Art2026/persistent_spell.png"))
             // 超魔本体（照原版超魔专长：组件自建，给唯一 name）
             .AddComponent(new AddMetamagicFeat {
                 name = "$PersistentSpell3R$AddMetamagicFeat",

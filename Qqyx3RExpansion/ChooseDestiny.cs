@@ -52,7 +52,7 @@ internal static class ChooseDestiny {
         + "法术持续时间内，当你进行攻击、技能、属性或豁免检定时，可以掷两次骰并选择更高的那个。";
 
     internal static void Configure() {
-        var icon = IconLoader.Load("ChooseDestiny.jpg");
+        var icon = IconLoader.Load("Art2026/choose_destiny.png");
 
         // 1) buff：所有 d20 掷两次取高
         BuffConfigurator.New("ChooseDestinyBuff", BuffGuid)

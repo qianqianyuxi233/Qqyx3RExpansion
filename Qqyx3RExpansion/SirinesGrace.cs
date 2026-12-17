@@ -18,22 +18,7 @@ using Kingmaker.UnitLogic.Mechanics.Components;
 
 namespace Qqyx3RExpansion;
 
-/// <summary>
-/// 塞壬的恩典（Sirine's Grace）——《万法大全》，吟游诗人 4 / 德鲁伊 5。
-///
-/// 效果：魅力与敏捷 **+4 增强加值**；AC 获得等于**魅力调整值**的**偏斜加值**。
-///
-/// 两个技术点：
-/// <list type="bullet">
-/// <item>「AC = 某属性的**调整值**」用 <c>ContextRankConfig { BaseValueType = StatBonus, m_Stat = Charisma }</c>
-/// 取魅力调整值（<c>StatBonus</c> 就是取调整值，<c>BaseStat</c> 才是取总值），
-/// 再交给 <c>AddContextStatBonus</c> 以 Rank 形式加到 AC 上；</item>
-/// <item>魅力变化会影响这个 AC 加值本身 —— 原版就是这么联动的（先算魅力、再取调整值），
-/// 所以 +4 魅力会同时抬高 AC，符合原文。</item>
-/// </list>
-///
-/// 法术本体以原版「猫之优雅」为参照（同为**个人**距离的属性增强法术）。
-/// </summary>
+/// <summary>Sirine's Grace: enhancement bonuses and a live Charisma-based Deflection bonus.</summary>
 internal static class SirinesGrace {
 
     /// <summary>Spells/Level2/CatsGrace —— 原版猫之优雅（个人 / 属性增强，借结构与图标）</summary>
@@ -67,12 +52,12 @@ internal static class SirinesGrace {
     }
 
     private static void ConfigureBuff() {
-        var icon = BlueprintTool.Get<BlueprintAbility>(IconSourceGuid);
+        var icon = IconLoader.Load("Art2026/sirines_grace.png");
 
         BuffConfigurator.New("SirinesGraceBuff", BuffGuid)
             .SetDisplayName(LocalizationTool.CreateString("SirinesGrace.Buff.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("SirinesGrace.Buff.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .OnConfigure(bp => {
                 bp.Components = new List<BlueprintComponent> {
                     // ① 魅力 +4 增强
@@ -154,7 +139,7 @@ internal static class SirinesGrace {
             .AddToSpellList(BardSpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(BardSpellListGuid))
             .AddToSpellList(DruidSpellLevel, BlueprintTool.GetRef<BlueprintSpellListReference>(DruidSpellListGuid))
             // 法术本体的图标必须显式覆盖：CopyFrom(猫之优雅) 会把猫之优雅的图标一起带过来
-            .SetIcon(BlueprintTool.Get<BlueprintAbility>(IconSourceGuid)?.Icon)
+            .SetIcon(IconLoader.Load("Art2026/sirines_grace.png"))
             .SetDisplayName(LocalizationTool.CreateString("SirinesGrace.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("SirinesGrace.Description", SpellDescription))
             // 持续时间文案：猫之优雅是「1 分钟/等级」，本法术是「1 轮/等级」

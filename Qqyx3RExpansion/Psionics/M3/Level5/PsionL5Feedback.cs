@@ -46,11 +46,11 @@ internal static class PsionL5Feedback {
     internal static void Configure() {
         var p=PsionL5.Powers.Single(x=>x.Id==Id);
         for(int i=0;i<Stats.Length;i++) {
-            Burns[i]=PsionL5.Buff(Id,PsionL5.Prefix+(5130+i).ToString())
+            Burns[i]=PsionL5.Buff(Id,PsionL5.Prefix+(5130+i).ToString(), i==0 ? null : "burn."+i)
                 .OnConfigure(bp=>bp.Stacking=StackingType.Stack)
                 .AddComponent(new AddStatBonus {Stat=Stats[i],Value=-1,Descriptor=ModifierDescriptor.UntypedStackable})
                 .Configure();
-            if(i<3) Gains[i]=PsionL5.Buff(Id,PsionL5.Prefix+(5140+i).ToString())
+            if(i<3) Gains[i]=PsionL5.Buff(Id,PsionL5.Prefix+(5140+i).ToString(), "gain."+i)
                 .AddComponent(new AddContextStatBonus {Stat=Stats[i],Descriptor=ModifierDescriptor.UntypedStackable,
                     Value=new ContextValue{ValueType=ContextValueType.Shared,ValueShared=AbilitySharedValue.StatBonus}})
                 .Configure();

@@ -66,7 +66,7 @@ internal static class FreezingGlance {
         dcProperty.BaseValue = 16;
         dcProperty.ComponentsArray = new BlueprintComponent[] { new MaxIntChaBonusGetter() };
 
-        var icon = BlueprintTool.Get<BlueprintAbility>(AbilityRefs.HoldPerson.ToString());
+        var icon = IconLoader.Load("Art2026/freezing_glance.png");
 
         // 1) 冰冻 buff：不能行动 + AC -4
         BuffConfigurator.New("FreezingGlanceFrozenBuff", FrozenBuffGuid)
@@ -74,7 +74,7 @@ internal static class FreezingGlance {
             .SetDescription(LocalizationTool.CreateString("FreezingGlance.Frozen.Description",
                 "你被冻结在原地：不能移动、攻击、施法或自我防卫。\n"
                 + "你在 AC 上失去敏捷与盾牌加值，并受到 -4 减值。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddComponent(new AddCondition {
                 name = "$FreezingGlance$Paralyzed",
                 Condition = UnitCondition.Paralyzed,
@@ -93,7 +93,7 @@ internal static class FreezingGlance {
             .SetDescription(LocalizationTool.CreateString("FreezingGlance.Gaze.Description",
                 "以一个迅捷动作凝视 60 尺内的一个生物。它必须通过意志豁免，"
                 + "否则冰冻在原地 1 分钟/每施法者等级。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Supernatural)
             .SetRange(AbilityRange.Long)
             .SetActionType(UnitCommand.CommandType.Swift)
@@ -172,7 +172,7 @@ internal static class FreezingGlance {
             .SetDescription(LocalizationTool.CreateString("FreezingGlance.Buff.Description",
                 "你的双眼如坟墓般寒冷：你可以以一个迅捷动作凝视 60 尺内的一个生物，"
                 + "意志豁免失败则冰冻在原地 1 分钟/每施法者等级。"))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .AddFacts(new List<Blueprint<BlueprintUnitFactReference>> {
                 BlueprintTool.GetRef<BlueprintUnitFactReference>(GazeAbilityGuid),
             })
@@ -182,7 +182,7 @@ internal static class FreezingGlance {
         AbilityConfigurator.New("FreezingGlance", SpellGuid)
             .SetDisplayName(LocalizationTool.CreateString("FreezingGlance.Name", SpellName))
             .SetDescription(LocalizationTool.CreateString("FreezingGlance.Description", SpellDescription))
-            .SetIcon(icon == null ? null : icon.Icon)
+            .SetIcon(icon)
             .SetType(AbilityType.Spell)
             .SetRange(AbilityRange.Personal)
             .SetActionType(UnitCommand.CommandType.Standard)

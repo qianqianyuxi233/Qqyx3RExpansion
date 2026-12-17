@@ -79,7 +79,7 @@ internal static class IaijutsuFeats {
             .SetDisplayName(LocalizationTool.CreateString("QuickDraw.Name", "快速拔刀术"))
             .SetDescription(LocalizationTool.CreateString("QuickDraw.Description",
                 "你可以使用迅捷动作进行拔刀术。"))
-            .SetIcon(Icon())
+            .SetIcon(IconLoader.Load("Art2026/quick_draw.png"))
             .OnConfigure(bp => { bp.Groups = new[] { FeatureGroup.Feat }; })
             .Configure();
     }
@@ -91,7 +91,7 @@ internal static class IaijutsuFeats {
             .SetDisplayName(LocalizationTool.CreateString("MythicQuickDraw.Name", "快速拔刀术（神话）"))
             .SetDescription(LocalizationTool.CreateString("MythicQuickDraw.Description",
                 "你可以在自己的回合用自由动作进行拔刀术。"))
-            .SetIcon(Icon())
+            .SetIcon(IconLoader.Load("Art2026/mythic_quick_draw.png"))
             .OnConfigure(bp => { bp.Groups = new[] { FeatureGroup.MythicFeat }; })
             .AddComponent(new Kingmaker.Blueprints.Classes.Prerequisites.PrerequisiteFeature {
                 name = "$MythicQuickDraw$Prerequisite",
@@ -107,7 +107,7 @@ internal static class IaijutsuFeats {
             .SetDisplayName(LocalizationTool.CreateString("IaijutsuWeaponFocus.Name", "拔刀专精"))
             .SetDescription(LocalizationTool.CreateString("IaijutsuWeaponFocus.Description",
                 "当你使用拔刀术时，拔刀术检定获得 +" + WeaponFocusBonus + " 加值。"))
-            .SetIcon(Icon())
+            .SetIcon(IconLoader.Load("Art2026/iaijutsu_weapon_focus.png"))
             .OnConfigure(bp => { bp.Groups = new[] { FeatureGroup.Feat }; })
             .Configure();
     }
@@ -119,7 +119,7 @@ internal static class IaijutsuFeats {
             .SetDisplayName(LocalizationTool.CreateString("MythicIaijutsuWeaponFocus.Name", "拔刀专精（神话）"))
             .SetDescription(LocalizationTool.CreateString("MythicIaijutsuWeaponFocus.Description",
                 "当你使用拔刀术时，拔刀术检定额外获得 +" + MythicWeaponFocusBonus + " 加值。"))
-            .SetIcon(Icon())
+            .SetIcon(IconLoader.Load("Art2026/mythic_iaijutsu_weapon_focus.png"))
             .OnConfigure(bp => { bp.Groups = new[] { FeatureGroup.MythicFeat }; })
             .AddComponent(new Kingmaker.Blueprints.Classes.Prerequisites.PrerequisiteFeature {
                 name = "$MythicWeaponFocus$Prerequisite",

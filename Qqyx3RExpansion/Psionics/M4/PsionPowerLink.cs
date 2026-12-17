@@ -67,7 +67,7 @@ internal static class PsionPowerLink {
             .SetDescriptionText(PsionClass.L("PowerLink.Description",
                 "A kalashtar can implant this shard from the Psionics panel outside combat. Each implanted shard permanently reduces maximum HP by 1 and cannot be removed. You can have at most one implant per manifester level (ML), not counting the temporary boost from Overchannel. You may activate all implanted shards with uses remaining together as a free action. Each shard can be used three times between rests and supplies up to 2 PP toward your next augmentation, even beyond the ML limit. These PP do not increase ML or your reserve and cannot pay the base cost or a metapsionic surcharge.",
                 "半梦灵可在战斗外从灵能界面植入梦晶。每植入一颗，永久失去 1 点最大生命值。梦晶植入后无法移除。每 1 级显能者等级（ML）可植入一颗，超限显能临时提高的等级不计入。可以用一个自由动作同时激发任意数量的有剩余次数的梦晶。每颗在两次长休之间可用 3 次，为下一次增幅提供最多 2 PP，可超出 ML 限制，但不会增加 ML 或 PP 储备，也不能支付基础消耗或超能附加费用。"))
-            .SetIcon(IconLoader.Load(System.IO.Path.Combine("Psionics","icon_power_link.png"))
+            .SetIcon(IconLoader.Load("Items/power_link.png") ?? IconLoader.Load(System.IO.Path.Combine("Psionics","icon_power_link.png"))
                 ?? BlueprintTool.Get<BlueprintItem>("a51ba2a93e7d49247a2e03d069d8d9cf").Icon)
             .SetCost(3000).SetWeight(1f).SetForceStackable().Configure();
         SharedVendorTableConfigurator.For(WoljifShop)
