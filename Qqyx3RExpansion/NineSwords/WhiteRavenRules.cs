@@ -57,7 +57,7 @@ internal static class WhiteRavenRules {
         m.Used=true;m.Turn=Game.Instance?.TurnBasedCombatController?.CurrentTurn;m.Time=UnityEngine.Time.time;
     }
     internal static void ClearEncounter(UnitEntityData unit) {
-        LastUse.Remove(unit);Remove(unit,WhiteRaven.Covered);Remove(unit,WhiteRaven.FlatFooted);
+        LastUse.Remove(unit);NineSwordsImmediate.Clear(unit);Remove(unit,WhiteRaven.Covered);Remove(unit,WhiteRaven.FlatFooted);
         Remove(unit,WhiteRaven.RecoveryWindow);Remove(unit,WhiteRaven.RecoveryLock);
     }
 
@@ -69,16 +69,24 @@ internal static class WhiteRavenRules {
         Buff(u,move.Buff,u,-1);MarkUse(u);return true;
     }
 
-    internal static void Use(UnitEntityData unit,string key,UnitEntityData target,MechanicsContext ctx) {
+    internal static void Use(UnitEntityData unit,string key,Kingmaker.Utility.TargetWrapper wrapper,MechanicsContext ctx) {
         if (!WhiteRaven.Legal(unit,key))return;
         var part=unit.Get<WhiteRavenPart>();
         if(key=="recover"){Buff(unit,WhiteRaven.RecoveryWindow,unit,1);Buff(unit,WhiteRaven.RecoveryLock,unit,1);return;}
         if(key=="finish"){part.Recover();Remove(unit,WhiteRaven.RecoveryWindow);return;}
         var move=WhiteRaven.Find(key);
-        if(move.Stance){Switch(unit,move);return;}
+        if(move.Toggle) {
+            bool enabled=part.ToggleReaction(key);
+            if(enabled) Buff(unit,move.Buff,unit,-1); else Remove(unit,move.Buff);
+            return;
+        }
+        if(move.Stance){if(Switch(unit,move))NineSwordsContent.Execute(unit,key,wrapper,ctx);return;}
+        var target=wrapper?.Unit;
+        if(!NineSwordsContent.Target(unit,key,wrapper))return;
         if(key=="flank" && !Flanks(unit,target))return;
         if (!part.Spend(move))return;
         MarkUse(unit);
+        if(NineSwordsContent.Execute(unit,key,wrapper,ctx))return;
         if(key=="cover"){Buff(unit,move.Buff,unit,3);return;}
         if(key=="order"){WhiteRavenResponse.StartMovement(unit);return;}
         var weapon=unit.Body.PrimaryHand.Weapon ?? unit.Body.EmptyHandWeapon;

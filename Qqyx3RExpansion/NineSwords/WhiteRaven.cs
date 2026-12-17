@@ -21,12 +21,14 @@ using TurnBased.Controllers;
 namespace Qqyx3RExpansion.NineSwords;
 
 internal sealed record WhiteRavenMove(string Key, string Name, int Rank, int Prerequisite, bool Stance, string Text) {
+    internal string Flow = "白鸦";
+    internal bool Reactive, Toggle;
     internal BlueprintAbility Ability;
     internal BlueprintBuff Buff;
 }
 
 internal static class WhiteRaven {
-    internal static readonly WhiteRavenMove[] Moves = {
+    private static readonly WhiteRavenMove[] WhiteRavenMoves = {
         new("lead", "领导攻击",1,0,false,"标准动作。进行一次近战攻击。若命中，盟友对该目标的攻击检定获得 +4 士气加值，持续 1 轮。"),
         new("douse", "搅乱攻击",1,0,false,"标准动作。进行一次近战攻击。命中的敌人在 1 轮内不能发动借机攻击，但仍威胁原有范围。"),
         new("voice", "激励",1,0,true,"迅捷动作。60 尺内盟友的意志豁免获得 +2 士气加值，对抗恐惧时改为 +4。"),
@@ -45,6 +47,7 @@ internal static class WhiteRaven {
         new("masterCharge", "军神冲锋",9,4,false,"整轮动作。你发起冲锋，30 尺内能冲锋到目标的队友可依先攻顺序以直觉动作跟进。每有一名合格成员（包括你），所有参与者额外获得 +2 命中。你每次命中附加 50 点伤害，队友附加 25 点。若你和至少一名队友均命中，敌人震慑 1 轮。仅限回合制。"),
         new("tactical", "战术打击",2,1,false,"标准动作。近战命中额外造成 2d6 点伤害。回合制下，与目标紧邻的盟友可依先攻顺序立即移动最多 5 尺，不引发借机攻击。"),
     };
+    internal static IEnumerable<WhiteRavenMove> Moves => WhiteRavenMoves.Concat(NineSwordsContent.Entries);
     internal static BlueprintBuff DenyAoo, Covered, Led, FlatFooted, Roar, Stun, ChargeProtection, RecoveryWindow, RecoveryLock;
     internal static BlueprintAbility Recover, FinishRecovery, AllyCharge;
     internal static bool Available { get; private set; }
@@ -73,8 +76,8 @@ internal static class WhiteRaven {
         ChargeProtection = Status(108, "冲锋掩护", "", Kingmaker.UnitLogic.UnitCondition.ImmuneToAttackOfOpportunity, true);
         RecoveryWindow = Status(106, "收招", "下一次普通近战攻击或整备动作将恢复所有已用招式。");
         RecoveryLock = Status(107, "整备中", "本轮中不能发动招式或切换步法。", hidden:true);
-        for (int i = 0; i < Moves.Length; i++) {
-            var m = Moves[i];
+        for (int i = 0; i < WhiteRavenMoves.Length; i++) {
+            var m = WhiteRavenMoves[i];
             if (m.Stance || m.Key == "cover")
                 m.Buff = Status(200+i, m.Name, m.Text);
             // The reactive roar is intentionally not a clickable ability.
@@ -102,8 +105,14 @@ internal static class WhiteRaven {
             .OnConfigure(bp=>bp.m_AutoUseIsForbidden=true).Configure();
         Recover = RecoveryAbility(110, "收招", "迅捷动作。本轮不能出招或换步法；随后用普通近战攻击或花标准动作整备，恢复所有已用招式。", UnitCommand.CommandType.Swift);
         FinishRecovery = RecoveryAbility(111, "整备", "标准动作。收招后不用攻击，以此动作恢复所有已用招式。", UnitCommand.CommandType.Standard);
+        WhiteRavenResponse.RegisterTriggers();
+        NineSwordsSpecial.Configure();
+        TigerClawContent.Configure();
+        StoneDragonContent.Configure();
+        DiamondMindContent.Configure();
+        IronHeartContent.Configure();
         Available = true;
-        Main.Log?.Log($"[NineSwords] White Raven registered ({Moves.Length} entries).");
+        Main.Log?.Log("[NineSwords] Registered: "+string.Join(", ",Moves.GroupBy(x=>NineSwordsIndex.Canonical(x.Flow)).Select(g=>$"{g.Key}={g.Count()}")));
     }
 
     private static BlueprintAbility RecoveryAbility(int id, string name, string description, UnitCommand.CommandType action) =>
@@ -115,8 +124,12 @@ internal static class WhiteRaven {
             .OnConfigure(bp=>bp.m_AutoUseIsForbidden=true).Configure();
 
     private static BlueprintBuff Status(int id, string name, string description, Kingmaker.UnitLogic.UnitCondition? condition=null, bool hidden=false) {
-        var b=BuffConfigurator.New("QqyxWhiteRavenStatus"+id,Id(id))
-            .SetDisplayName(L("Status"+id,name)).SetDescription(L("StatusDesc"+id,description))
+        return NamedStatus(Id(id),"QqyxWhiteRavenStatus"+id,name,description,condition,hidden);
+    }
+
+    internal static BlueprintBuff NamedStatus(string guid,string key,string name,string description,Kingmaker.UnitLogic.UnitCondition? condition=null,bool hidden=false) {
+        var b=BuffConfigurator.New(key,guid)
+            .SetDisplayName(L("Status"+key,name)).SetDescription(L("StatusDesc"+key,description))
             .OnConfigure(bp=> { if(hidden) bp.m_Flags |= BlueprintBuff.Flags.HiddenInUi; });
         if(condition.HasValue)b.AddComponent(new Kingmaker.UnitLogic.FactLogic.AddCondition { Condition=condition.Value });
         return b.Configure();
@@ -127,7 +140,8 @@ internal static class WhiteRaven {
         if (key=="recover") return u.IsInCombat && p.HasSpent && !u.Buffs.HasFact(RecoveryLock) && WhiteRavenRules.CanRecover(u);
         if (key=="finish") return u.IsInCombat && u.Buffs.HasFact(RecoveryWindow);
         var m=Find(key);
-        return m!=null && p.CanUse(m) && !u.Buffs.HasFact(RecoveryLock) &&
+        if(m?.Toggle==true)return p.Knows(m);
+        return m!=null && p.CanUse(m) && NineSwordsContent.Available(u,key) && !u.Buffs.HasFact(RecoveryLock) &&
             (m.Stance || u.IsInCombat) && (!(key is "order" or "masterCharge") ||
                 IsTb && OwnTurn(u) && !WhiteRavenResponse.Active);
     }
@@ -144,7 +158,7 @@ public sealed class WhiteRavenRestriction : BlueprintComponent, IAbilityRestrict
 public sealed class WhiteRavenEffect : ContextAction {
     public string Key;
     public override string GetCaption() => "Resolve White Raven maneuver";
-    public override void RunAction() => WhiteRavenRules.Use(Context?.MaybeCaster, Key, Target?.Unit, Context);
+    public override void RunAction() => WhiteRavenRules.Use(Context?.MaybeCaster, Key, Target, Context);
 }
 
 

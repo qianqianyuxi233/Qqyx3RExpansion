@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| **必需前置** | [TabletopTweaks-Core](https://github.com/Vek17/TabletopTweaks-Core) |
+| **必需前置** | [TabletopTweaks-Core](https://github.com/Vek17/TabletopTweaks-Core)、[QqyxCore](https://github.com/qianqianyuxi233/QqyxCore) 1.1.0 或更新 |
 | 安装器 | [Unity Mod Manager](https://github.com/newman55/unity-mod-manager) 0.32.4 或更新 |
 | 游戏 | Pathfinder: Wrath of the Righteous（Enhanced Edition） |
 
@@ -16,7 +16,7 @@
 
 ## Installation
 
-1. 用 Unity Mod Manager 安装并启用 **TabletopTweaks-Core**
+1. 用 Unity Mod Manager 安装并启用 **TabletopTweaks-Core** 与 **QqyxCore 1.1.0 或更新版本**
 2. 用 Unity Mod Manager 安装并启用 `Qqyx3RExpansion`
 3. 启动游戏，确认 UMM 列表里「qqyx的3r扩展」已启用
 
@@ -343,7 +343,7 @@
 
 ## Build from source
 
-需要 .NET SDK 9.0，以及已安装 Unity Mod Manager 和 TabletopTweaks-Core 的游戏本体。在仓库根目录的本地 `GamePath.props` 中设置 `WrathInstallDir`，或在命令中传入 `-p:WrathInstallDir="<游戏目录>"`。
+需要 .NET SDK 9.0，以及已安装 Unity Mod Manager、TabletopTweaks-Core 和 QqyxCore 1.1.0 或更新版本的游戏本体。在仓库根目录的本地 `GamePath.props` 中设置 `WrathInstallDir`，或在命令中传入 `-p:WrathInstallDir="<游戏目录>"`。
 
 在仓库根目录运行：
 

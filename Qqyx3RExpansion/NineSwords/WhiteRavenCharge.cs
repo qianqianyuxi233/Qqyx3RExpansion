@@ -20,7 +20,7 @@ public sealed class WhiteRavenChargeDelivery : AbilityCustomLogic, IAbilityTarge
     public string Key;
 
     public bool IsTargetRestrictionPassed(UnitEntityData caster,TargetWrapper target) =>
-        WhiteRaven.CanNativeCharge(caster,target?.Unit);
+        CanCharge(caster,target?.Unit);
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster,TargetWrapper target) =>
         "需要可冲锋的近战武器、距离与路线。";
     public override void Cleanup(AbilityExecutionContext context) => new AbilityCustomCharge().Cleanup(context);
@@ -28,19 +28,31 @@ public sealed class WhiteRavenChargeDelivery : AbilityCustomLogic, IAbilityTarge
     public float GetMinRangeMeters(UnitEntityData caster,UnitEntityData target) =>
         AbilityCustomCharge.GetMinRangeMeters(caster,target);
 
+    private bool CanCharge(UnitEntityData caster,UnitEntityData target) {
+        if(Key!="dmBounding" || caster?.View==null)return WhiteRaven.CanNativeCharge(caster,target);
+        var ground=caster.GetSaddledUnit() ?? caster;
+        ground.State.AddConditionImmunity(UnitCondition.DifficultTerrain);
+        try { return WhiteRaven.CanNativeCharge(caster,target); }
+        finally { ground.State.RemoveConditionImmunity(UnitCondition.DifficultTerrain); }
+    }
+
     public override IEnumerator<AbilityDeliveryTarget> Deliver(AbilityExecutionContext context,TargetWrapper target) {
         var caster=context.Caster;
         var state=Key=="allyCharge" ? WhiteRavenResponse.MemberCharge(caster,target?.Unit) : null;
-        if(!WhiteRaven.CanNativeCharge(caster,target?.Unit))yield break;
+        if(!CanCharge(caster,target?.Unit))yield break;
         if(Key=="allyCharge" && state==null)yield break;
         if(state==null) {
             if(!WhiteRaven.Legal(caster,Key) || caster.Get<WhiteRavenPart>()?.Spend(WhiteRaven.Find(Key))!=true)yield break;
             WhiteRavenRules.MarkUse(caster);
             state=Key=="masterCharge" ? WhiteRavenResponse.LeadCharge(caster,target.Unit) :
-                new WhiteRavenChargeHooks.Charge(caster,caster,target.Unit,Key=="battleCharge"?10:35,0,false);
+                new WhiteRavenChargeHooks.Charge(caster,caster,target.Unit,Key=="battleCharge"?10:Key=="warCharge"?35:0,0,false,
+                    forcePounce:Key==TigerClawContent.PounceKey);
         }
         var guarded = caster.GetSaddledUnit() ?? caster;
-        WhiteRavenRules.Buff(guarded,WhiteRaven.ChargeProtection,caster,-1);
+        bool protect=Key is not ("dmBounding" or TigerClawContent.PounceKey);
+        bool terrain=Key=="dmBounding";
+        if(protect)WhiteRavenRules.Buff(guarded,WhiteRaven.ChargeProtection,caster,-1);
+        if(terrain)guarded.State.AddConditionImmunity(UnitCondition.DifficultTerrain);
         using var native=new AbilityCustomCharge().Deliver(context,target);
         try {
             while(true) {
@@ -52,17 +64,18 @@ public sealed class WhiteRavenChargeDelivery : AbilityCustomLogic, IAbilityTarge
                 yield return native.Current;
             }
         } finally {
-            WhiteRavenRules.Remove(guarded,WhiteRaven.ChargeProtection);
+            if(protect)WhiteRavenRules.Remove(guarded,WhiteRaven.ChargeProtection);
+            if(terrain)guarded.State.RemoveConditionImmunity(UnitCondition.DifficultTerrain);
             state.DeliveryComplete=true;
         }
     }
 }
 
 internal static class WhiteRavenChargeHooks {
-    internal sealed class Charge(UnitEntityData source,UnitEntityData actor,UnitEntityData target,int damage,int attack,bool ally) {
+    internal sealed class Charge(UnitEntityData source,UnitEntityData actor,UnitEntityData target,int damage,int attack,bool ally,bool forcePounce=false) {
         internal readonly UnitEntityData Source=source, Actor=actor, Target=target;
         internal readonly int Damage=damage, Attack=attack;
-        internal readonly bool Ally=ally;
+        internal readonly bool Ally=ally, ForcePounce=forcePounce;
         internal UnitAttack Command;
         internal bool Hit,DeliveryComplete;
     }
@@ -79,7 +92,7 @@ internal static class WhiteRavenChargeHooks {
     private static class TrackCommand {
         static void Prefix(UnitCommand cmd) {
             if(Delivering is not {} c || cmd is not UnitAttack a || !a.IsCharge || a.Executor!=c.Actor || a.Target!=c.Target)return;
-            c.Command=a;
+            c.Command=a;if(c.ForcePounce)a.ForceFullAttack=true;
             if(!Commands.TryGetValue(a,out _))Commands.Add(a,c);
             if(c.Ally){a.ReactionAction=true;a.IgnoreCooldown(null);}
         }

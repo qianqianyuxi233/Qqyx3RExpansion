@@ -1,4 +1,4 @@
-using System.Reflection;
+using QqyxCore.Reactions;
 using HarmonyLib;
 using Kingmaker;
 using Kingmaker.Controllers.Clicks;
@@ -25,12 +25,20 @@ internal static class WhiteRavenResponse {
         internal WhiteRavenChargeHooks.Charge Lead, Charge;
         internal UnitEntityData Actor;
         internal UnitCommand Command;
+        internal IDisposable Prompt;
         internal bool Aim, PathPending, Stun, Tactical;
         internal float Deadline, MoveSeconds;
         internal int Accuracy;
         internal string Error;
     }
     private static Batch batch;
+    private static ReactionTriggerSource<WhiteRavenReactionOffer> chargeTrigger, advanceTrigger, tacticalTrigger;
+    internal static void RegisterTriggers() {
+        chargeTrigger = ReactionApi.RegisterTrigger<WhiteRavenReactionOffer>("Qqyx3R.WhiteRaven.WarMastersCharge","军神冲锋");
+        advanceTrigger = ReactionApi.RegisterTrigger<WhiteRavenReactionOffer>("Qqyx3R.WhiteRaven.OrderForgedFromChaos","乱中求治");
+        tacticalTrigger = ReactionApi.RegisterTrigger<WhiteRavenReactionOffer>("Qqyx3R.WhiteRaven.TacticalStrike","战术打击");
+        Main.Log?.Log("[NineSwords] White Raven registered three custom Core trigger sources.");
+    }
     internal static bool Active => batch!=null;
     internal static void Abort() {
         var b=batch;batch=null;
@@ -82,9 +90,7 @@ internal static class WhiteRavenResponse {
         WhiteRavenPolicy.AttackSequenceFinished(c.DeliveryComplete,c.Command!=null,Finished(c.Actor,c.Command),
             c.Command!=null && Game.Instance.ProjectileController.HasLaunchedProjectile(c.Actor,null));
     private static bool ReactionBusy() {
-        if(ReactionRuntime.Current!=null)return true;
-        return AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a=>a.GetName().Name=="QqyxCore")?
-            .GetType("QqyxCore.Reactions.ReactionApi")?.GetProperty("InProgress")?.GetValue(null) is true;
+        return ReactionRuntime.Current!=null || ReactionApi.InProgress;
     }
     internal static void Tick() {
         if(batch is not {} b)return;
@@ -103,17 +109,45 @@ internal static class WhiteRavenResponse {
         if(ReactionBusy())return;
         while(b.Queue.TryDequeueCompat(out var a)) {
             if(!Eligible(a,b.Target))continue;
-            b.Actor=a;b.Deadline=Time.unscaledTime+45f;return;
+            b.Actor=a;b.Deadline=Time.unscaledTime+45f;
+            if(OpenPrompt(b,a))return;
+            Advance(b);
         }
         Stop(b);
+    }
+    private static bool OpenPrompt(Batch b,UnitEntityData actor) {
+        var trigger=b.Target!=null?chargeTrigger:b.Tactical?tacticalTrigger:advanceTrigger;
+        if(trigger==null)return false;
+        bool valid()=>batch==b && b.Actor==actor && !Lost && Eligible(actor,b.Target);
+        bool Apply() {
+            if(!valid())return false;
+            if(b.Target==null){b.Aim=true;return true;}
+            b.Charge=new(b.Source,actor,b.Target,25,b.Accuracy,true);
+            var cmd=new UnitUseAbility(new AbilityData(WhiteRaven.AllyCharge,actor.Descriptor),
+                new TargetWrapper(b.Target),UnitCommand.CommandType.Free);
+            Submit(b,cmd);
+            return b.Command==cmd;
+        }
+        var payload=new WhiteRavenReactionOffer(b.Source,actor,b.Target,b.Target!=null?0:b.Tactical?5:actor.CurrentSpeedMps*3/.3048f);
+        var option=new ReactionPromptChoice("respond",b.Target!=null?"冲锋":"选择移动地点",Apply,actor.CharacterName,valid);
+        b.Prompt=trigger.TryPrompt(payload,actor.CharacterName,valid,r=>{
+            if(batch!=b || b.Actor!=actor)return;
+            b.Prompt=null;
+            if(r.Outcome!=ReactionPromptOutcome.Accepted || b.Command==null && !b.Aim)Advance(b);
+        },new[]{option});
+        return b.Prompt!=null;
     }
     private static bool TryDequeueCompat<T>(this Queue<T> q,out T value) {
         if(q.Count==0){value=default;return false;}value=q.Dequeue();return true;
     }
     private static void Advance(Batch b) {
-        if(b.Tactical && b.Command!=null)WhiteRavenRules.Remove(b.Actor,WhiteRaven.ChargeProtection); b.Actor=null;b.Command=null;b.Charge=null;b.Aim=false;b.PathPending=false;b.Error=null;
+        if(b.Tactical && b.Command!=null)WhiteRavenRules.Remove(b.Actor,WhiteRaven.ChargeProtection);
+        b.Actor=null;b.Command=null;b.Charge=null;b.Aim=false;b.PathPending=false;b.Error=null;
+        var prompt=b.Prompt;b.Prompt=null;prompt?.Dispose();
     }
     private static void Stop(Batch b) {
+        batch=null;
+        var prompt=b.Prompt;b.Prompt=null;prompt?.Dispose();
         if(b.Command?.IsFinished==false)b.Command.Interrupt(true);
         if(b.Charge?.Command?.IsFinished==false)b.Charge.Command.Interrupt(true);
         if(b.Tactical && b.Command!=null)WhiteRavenRules.Remove(b.Actor,WhiteRaven.ChargeProtection);
@@ -122,13 +156,13 @@ internal static class WhiteRavenResponse {
     }
 
     internal static void Draw() {
-        if(batch is not { Actor:not null,Command:null } b || ReactionBusy())return;
+        if(batch is not { Actor:not null,Command:null,Aim:true } b || ReactionBusy())return;
         GUILayout.BeginArea(new Rect((Screen.width-440)/2f,90,440,150),GUI.skin.box);
         GUILayout.Label((b.Target==null?(b.Tactical?"战术打击":"乱中求治"):"军神冲锋")+" · "+b.Actor.CharacterName);
         if(!string.IsNullOrEmpty(b.Error))GUILayout.Label(b.Error);
         if(b.Aim) {
             GUILayout.Label("点地图上的可达地点。只获得一次移动。");
-            if(GUILayout.Button("取消选点")){b.Aim=false;b.PathPending=false;}
+            if(GUILayout.Button("取消选点"))Advance(b);
         } else if(GUILayout.Button(b.Target==null?"选择移动地点":"向 "+b.Target.CharacterName+" 冲锋")) {
             if(b.Target==null)b.Aim=true;
             else if(Eligible(b.Actor,b.Target)) {

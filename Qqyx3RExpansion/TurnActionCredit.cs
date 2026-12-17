@@ -4,6 +4,11 @@ using HarmonyLib;
 using Kingmaker;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Abilities;
+using Kingmaker.UnitLogic.Abilities.Blueprints;
+using Kingmaker.UnitLogic.Commands;
+using Kingmaker.Controllers.Units;
+using Qqyx3RExpansion.Psionics;
 using Kingmaker.View;
 using Qqyx3RExpansion.Reactions;
 using TurnBased.Controllers;
@@ -17,7 +22,7 @@ internal static class TurnActionCredit {
     internal enum Kind { Standard, Move, FullRound }
     private sealed class Bank {
         internal UnitEntityData Unit;
-        internal Kind Kind;
+        internal Kind Kind; internal bool MartialOnly;
         internal float Standard, Move;
     }
     private static readonly ConditionalWeakTable<TurnController,Bank> Banks=new();
@@ -39,11 +44,11 @@ internal static class TurnActionCredit {
             (kind==Kind.Standard || !unit.IsMoveActionRestricted());
     }
 
-    internal static bool Grant(UnitEntityData unit,Kind kind) {
+    internal static bool Grant(UnitEntityData unit,Kind kind,bool martialOnly=false) {
         if(!CanGrant(unit,kind))return false;
         var turn=OwnTurn(unit);
         var cd=unit.CombatState.Cooldown;
-        Banks.Add(turn,new Bank { Unit=unit,Kind=kind,Standard=cd.StandardAction,Move=cd.MoveAction });
+        Banks.Add(turn,new Bank { Unit=unit,Kind=kind,MartialOnly=martialOnly,Standard=cd.StandardAction,Move=cd.MoveAction });
         cd.StandardAction=kind==Kind.Move ? 6f : 0f;
         cd.MoveAction=kind==Kind.Standard ? 3f : 0f;
         Refresh(turn,unit);
@@ -69,6 +74,30 @@ internal static class TurnActionCredit {
     private static void Refresh(TurnController turn,UnitEntityData unit) {
         turn.m_NeedNewPredictions=true;
         turn.GetActionsStates(unit).UpdateMoveDistance(unit);
+    }
+
+    private static bool Forbids(AbilityData ability) {
+        if (ability?.Caster?.Unit is not {} unit || Game.Instance?.TurnBasedCombatController?.CurrentTurn is not {} turn ||
+            !Banks.TryGetValue(turn,out var bank) || bank.Unit!=unit || !bank.MartialOnly)
+            return false;
+        return ability.Blueprint.Type is AbilityType.Spell or AbilityType.SpellLike ||
+            PsionicAbilityAdapter.Mark(ability)!=null;
+    }
+
+    [HarmonyPatch(typeof(AbilityData),"get_IsAvailableForCast")]
+    private static class MartialAvailability {
+        private static void Postfix(AbilityData __instance,ref bool __result) {
+            if(__result && Forbids(__instance))__result=false;
+        }
+    }
+    [HarmonyPatch(typeof(UnitCommandController),"ShouldStartCommand")]
+    private static class MartialCommand {
+        private static void Postfix(Kingmaker.UnitLogic.Commands.Base.UnitCommand command,ref bool __result) {
+            if(__result && command is UnitUseAbility use && !command.IsStarted && Forbids(use.Ability)) {
+                __result=false;
+                command.Interrupt(true);
+            }
+        }
     }
 
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Tick))]
@@ -103,4 +132,3 @@ internal static class TurnActionCredit {
     }
 }
 #endif
-

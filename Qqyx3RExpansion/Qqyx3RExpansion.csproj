@@ -26,6 +26,7 @@
 	<PropertyGroup Condition="'$(WrathInstallDir)' != ''">
 		<WrathManagedDir>$(WrathInstallDir)\Wrath_Data\Managed</WrathManagedDir>
 		<TabletopTweaksCorePath>$(WrathInstallDir)\Mods\TabletopTweaks-Core\TabletopTweaks-Core.dll</TabletopTweaksCorePath>
+		<QqyxCorePath Condition="'$(QqyxCorePath)' == ''">$(WrathInstallDir)\Mods\QqyxCore\QqyxCore.dll</QqyxCorePath>
 	</PropertyGroup>
 	<ItemGroup Condition="'$(WrathInstallDir)' != ''">
 		<Reference Include="$(WrathManagedDir)\Unity*.dll" />
@@ -39,6 +40,7 @@
 		<Reference Include="$(WrathManagedDir)\UnityModManager\0Harmony.dll" />
 		<!-- TabletopTweaks-Core 是本 mod 的前置：用它的 MetamagicExtention 加新超魔、SpellTools 遍历法术 -->
 		<Reference Include="TabletopTweaks-Core" HintPath="$(TabletopTweaksCorePath)" Private="false" />
+		<Reference Include="QqyxCore" HintPath="$(QqyxCorePath)" Private="false" />
 	</ItemGroup>
 	<ItemGroup>
 		<None Update="Info.json;LocalizedStrings.json;Assets\**\*.png;Assets\**\*.jpg" CopyToOutputDirectory="PreserveNewest" />
@@ -62,6 +64,7 @@
 		<Error Condition="!Exists('%(_RequiredGameAssembly.Identity)')" Text="游戏引用缺失：%(_RequiredGameAssembly.Identity)。请检查 WrathInstallDir 和游戏安装。" />
 		<Error Condition="!Exists('%(_RequiredUmmAssembly.Identity)')" Text="UMM 引用缺失：%(_RequiredUmmAssembly.Identity)。请先安装 Unity Mod Manager。" />
 		<Error Condition="!Exists('$(TabletopTweaksCorePath)')" Text="TabletopTweaks-Core 引用缺失：$(TabletopTweaksCorePath)。请先安装并启用前置模组。" />
+		<Error Condition="!Exists('$(QqyxCorePath)')" Text="找不到 QqyxCore：$(QqyxCorePath)。需要 1.1.0 或更新。" />
 	</Target>
 
 	<!-- 发布/部署只消费明确列出的文件，绝不通配整个 bin 目录。 -->
