@@ -44,7 +44,7 @@ internal static class WhiteRavenResponse {
         var b=batch;batch=null;
         if(b!=null)Stop(b);
     }
-    internal static bool Lost => batch is { } b && (!WhiteRaven.IsTb || b.Source?.IsInCombat!=true ||
+    internal static bool Lost => batch is { } b && (!WhiteRaven.IsTb || b.Source?.IsInCombat!=true || b.Source.State.IsDead ||
         Game.Instance?.TurnBasedCombatController?.CurrentTurn!=b.Outer || b.Target?.State.IsDead==true);
     private static Batch New(UnitEntityData u,UnitEntityData target,IEnumerable<UnitEntityData> units) => new() {
         Source=u,Target=target,Queue=new Queue<UnitEntityData>(Order(units)),Outer=Game.Instance.TurnBasedCombatController.CurrentTurn
@@ -54,13 +54,14 @@ internal static class WhiteRavenResponse {
         return list.Distinct().OrderBy(x=>{ int i=Array.IndexOf(sorted,x);return i<0?int.MaxValue:i; })
             .ThenBy(x=>x.UniqueId,StringComparer.Ordinal).ToArray();
     }
-    private static bool Eligible(UnitEntityData unit,UnitEntityData target) =>
+    private static bool CanRespond(UnitEntityData unit,UnitEntityData target) =>
         unit?.IsDirectlyControllable==true && unit.IsInCombat && unit.State.CanMove && unit.State.CanAct &&
         (target==null ? unit.GetSaddledUnit()==null :
          ImmediateActionDebt.CanUse(unit) && WhiteRaven.CanNativeCharge(unit,target));
 
     internal static WhiteRavenChargeHooks.Charge LeadCharge(UnitEntityData unit,UnitEntityData target) {
-        var candidates=WhiteRavenRules.Friends(unit,30).Where(x=>x!=unit && Eligible(x,target)).ToArray();
+        var allies=WhiteRavenRules.Friends(unit,30).Where(x=>x!=unit).Distinct().ToArray();
+        var candidates=WhiteRavenPolicy.ChargeBonusCandidates(allies,x=>WhiteRaven.CanNativeCharge(x,target));
         int bonus=WhiteRavenPolicy.ChargeAttackBonus(candidates.Length);
         batch=New(unit,target,candidates);batch.Accuracy=bonus;batch.Deadline=Time.unscaledTime+35f;
         return batch.Lead=new(unit,unit,target,50,bonus,false);
@@ -68,18 +69,18 @@ internal static class WhiteRavenResponse {
     internal static WhiteRavenChargeHooks.Charge MemberCharge(UnitEntityData actor,UnitEntityData target) =>
         batch?.Actor==actor && batch.Target==target ? batch.Charge : null;
     internal static void ChargeHit(WhiteRavenChargeHooks.Charge c) {
-        if(batch is not {} b || b.Charge!=c || !WhiteRavenPolicy.ShouldStun(b.Lead?.Hit==true,c.Hit,b.Stun))return;
+        if(batch is not {} b || b.Charge!=c || c.Cancelled || !WhiteRavenPolicy.ShouldStun(b.Lead?.Hit==true,c.Hit,b.Stun))return;
         b.Stun=true;
         WhiteRavenRules.Buff(c.Target,WhiteRaven.Stun,b.Source,1);
     }
     internal static void StartMovement(UnitEntityData unit) {
         if(!WhiteRaven.IsTb || batch!=null || ReactionBusy())return;
-        batch=New(unit,null,WhiteRavenRules.Friends(unit,30).Where(x=>x!=unit && Eligible(x,null)));
+        batch=New(unit,null,WhiteRavenRules.Friends(unit,30).Where(x=>x!=unit && CanRespond(x,null)));
     }
 
     internal static void StartTactical(UnitEntityData unit,UnitEntityData target) {
         if(!WhiteRaven.IsTb || batch!=null || ReactionBusy() || target?.View==null)return;
-        batch=New(unit,null,WhiteRavenRules.Friends(unit,120).Where(x=>x!=unit && Eligible(x,null) &&
+        batch=New(unit,null,WhiteRavenRules.Friends(unit,120).Where(x=>x!=unit && CanRespond(x,null) &&
             x.DistanceTo(target)<=x.Corpulence+target.Corpulence+WhiteRavenRules.Ft(5)));
         batch.Tactical=true;
     }
@@ -97,18 +98,18 @@ internal static class WhiteRavenResponse {
         if(Lost){Stop(b);return;}
         if(b.Lead!=null && !FinishedCharge(b.Lead)) { if(b.Actor==null && Time.unscaledTime>b.Deadline)Stop(b);return; }
         if (b.Command!=null) {
-            if(Time.unscaledTime>b.Deadline || b.Actor?.IsInCombat!=true) { b.Command.Interrupt(true);Advance(b); }
+            if(Time.unscaledTime>b.Deadline || b.Actor?.IsInCombat!=true || b.Actor.State.IsDead) { CancelWork(b);Advance(b); }
             else if(Finished(b.Actor,b.Command) && (b.Charge==null ||
                 FinishedCharge(b.Charge) || !b.Command.IsActed && b.Charge.Command==null)) Advance(b);
             return;
         }
         if(b.Actor!=null) {
-            if(!Eligible(b.Actor,b.Target) || Time.unscaledTime>b.Deadline)Advance(b);
+            if(!CanRespond(b.Actor,b.Target) || Time.unscaledTime>b.Deadline)Advance(b);
             return;
         }
         if(ReactionBusy())return;
         while(b.Queue.TryDequeueCompat(out var a)) {
-            if(!Eligible(a,b.Target))continue;
+            if(!CanRespond(a,b.Target))continue;
             b.Actor=a;b.Deadline=Time.unscaledTime+45f;
             if(OpenPrompt(b,a))return;
             Advance(b);
@@ -118,7 +119,7 @@ internal static class WhiteRavenResponse {
     private static bool OpenPrompt(Batch b,UnitEntityData actor) {
         var trigger=b.Target!=null?chargeTrigger:b.Tactical?tacticalTrigger:advanceTrigger;
         if(trigger==null)return false;
-        bool valid()=>batch==b && b.Actor==actor && !Lost && Eligible(actor,b.Target);
+        bool valid()=>batch==b && b.Actor==actor && !Lost && CanRespond(actor,b.Target);
         bool Apply() {
             if(!valid())return false;
             if(b.Target==null){b.Aim=true;return true;}
@@ -133,7 +134,7 @@ internal static class WhiteRavenResponse {
         b.Prompt=trigger.TryPrompt(payload,actor.CharacterName,valid,r=>{
             if(batch!=b || b.Actor!=actor)return;
             b.Prompt=null;
-            if(r.Outcome!=ReactionPromptOutcome.Accepted || b.Command==null && !b.Aim)Advance(b);
+            if(r.Outcome!=ReactionPromptOutcome.Accepted || b.Command==null && !b.Aim){CancelWork(b);Advance(b);}
         },new[]{option});
         return b.Prompt!=null;
     }
@@ -145,11 +146,16 @@ internal static class WhiteRavenResponse {
         b.Actor=null;b.Command=null;b.Charge=null;b.Aim=false;b.PathPending=false;b.Error=null;
         var prompt=b.Prompt;b.Prompt=null;prompt?.Dispose();
     }
+    private static void CancelWork(Batch b,bool includeLead=false) {
+        // Invalidate the iterator/queued strike before interrupting; cleanup must never enqueue a late hit.
+        WhiteRavenPolicy.AbortSequence(()=>b.Charge?.Cancel(),includeLead?()=>b.Lead?.Cancel():null,
+            ()=>{if(b.Command?.IsFinished==false)b.Command.Interrupt(true);});
+    }
     private static void Stop(Batch b) {
         batch=null;
         var prompt=b.Prompt;b.Prompt=null;prompt?.Dispose();
-        if(b.Command?.IsFinished==false)b.Command.Interrupt(true);
-        if(b.Charge?.Command?.IsFinished==false)b.Charge.Command.Interrupt(true);
+        CancelWork(b,includeLead:true);
+
         if(b.Tactical && b.Command!=null)WhiteRavenRules.Remove(b.Actor,WhiteRaven.ChargeProtection);
         if(b.Actor!=null && b.Target==null)b.Actor.View?.StopMoving();
         batch=null;
@@ -165,7 +171,7 @@ internal static class WhiteRavenResponse {
             if(GUILayout.Button("取消选点"))Advance(b);
         } else if(GUILayout.Button(b.Target==null?"选择移动地点":"向 "+b.Target.CharacterName+" 冲锋")) {
             if(b.Target==null)b.Aim=true;
-            else if(Eligible(b.Actor,b.Target)) {
+            else if(CanRespond(b.Actor,b.Target)) {
                 b.Charge=new(b.Source,b.Actor,b.Target,25,b.Accuracy,true);
                 Submit(b,new UnitUseAbility(new AbilityData(WhiteRaven.AllyCharge,b.Actor.Descriptor),
                     new TargetWrapper(b.Target),UnitCommand.CommandType.Free));
@@ -198,11 +204,11 @@ internal static class WhiteRavenResponse {
         AstarPath.StartPath(path);
     }
     private static void Submit(Batch b,UnitCommand cmd) {
-        if(!Eligible(b.Actor,b.Target)){Advance(b);return;}
+        if(!CanRespond(b.Actor,b.Target)){Advance(b);return;}
         b.Command=cmd;b.Deadline=Time.unscaledTime+30f;
         cmd.ReactionAction=true;cmd.IgnoreCooldown(null);
         if(b.Tactical)WhiteRavenRules.Buff(b.Actor,WhiteRaven.ChargeProtection,b.Source,-1); b.Actor.Commands.Run(cmd);
-        if(!b.Actor.Commands.ContainsOrQueued(cmd))Advance(b);
+        if(!b.Actor.Commands.ContainsOrQueued(cmd)){CancelWork(b);Advance(b);}
     }
 
     [HarmonyPatch(typeof(UnitCommand),nameof(UnitCommand.Start))]
@@ -222,7 +228,7 @@ internal static class WhiteRavenResponse {
     private static class CommandGate {
         static void Postfix(UnitCommand command,ref bool __result) {
             if(batch is not {} b || b.Actor==null || Lost)return;
-            if(command==b.Command || WhiteRavenChargeHooks.IsBorrowed(command) || command is UnitAttackOfOpportunity ||
+            if(command==b.Command || WhiteRavenChargeHooks.IsBorrowed(command,b.Charge) || command is UnitAttackOfOpportunity ||
                 command.IsStarted || command.Cutscene)return;
             __result=false;
         }

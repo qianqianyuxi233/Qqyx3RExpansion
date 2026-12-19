@@ -2,7 +2,7 @@
   "Id": "Qqyx3RExpansion",
   "DisplayName": "qqyx的3r扩展",
   "Author": "qqyx",
-  "Version": "1.1.2.2",
+  "Version": "1.2.0.0",
   "ManagerVersion": "0.32.4",
   "Requirements": [ "TabletopTweaks-Core", "QqyxCore-1.1.0" ],
   "AssemblyName": "Qqyx3RExpansion.dll",

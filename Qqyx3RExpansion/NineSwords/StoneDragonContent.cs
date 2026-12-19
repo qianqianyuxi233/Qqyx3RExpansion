@@ -47,6 +47,7 @@ internal static class StoneDragonContent {
     private static BlueprintBuff stoneBones, ironBones, adamantineBones, immobilize, noMoveAction, noStandardAction, fracture, prone;
 
     internal static void Configure() {
+        StoneDragonCharge.Configure();
         stoneBones = BoneDefense("SDStoneBones", "b2bc5a434fd14467af0985e5bbc01901", "石铸身躯", 5);
         ironBones = BoneDefense("SDIronBones", "b2bc5a434fd14467af0985e5bbc01902", "铁布衫", 10);
         adamantineBones = BoneDefense("SDAdamantineBones", "b2bc5a434fd14467af0985e5bbc01903", "金钟罩", 20);
@@ -106,7 +107,7 @@ internal static class StoneDragonContent {
     private static BlueprintBuff Condition(string key, string id, string name, string description, UnitCondition condition) =>
         Buff(key, id, name, description).AddComponent(new AddCondition { Condition = condition }).Configure();
 
-    private static bool Grounded(UnitEntityData unit) =>
+    internal static bool Grounded(UnitEntityData unit) =>
         unit != null && !unit.State.Features.Flying && unit.GetSaddledUnit()?.State.Features.Flying != true;
     private static bool CanStrike(UnitEntityData unit) => Grounded(unit) && (unit.Body.PrimaryHand.Weapon ?? unit.Body.EmptyHandWeapon)?.Blueprint.IsMelee == true;
 
@@ -139,8 +140,7 @@ internal static class StoneDragonContent {
 
     private static void Earthstrike(UnitEntityData unit, TargetWrapper target, MechanicsContext context) {
         if (!Grounded(unit) || context == null) return;
-        foreach (var creature in Game.Instance.State.Units.Where(creature => creature != unit && creature.IsInGame &&
-                     !creature.State.IsDead && !creature.Suppressed && Grounded(creature) && WhiteRavenRules.Near(unit, creature, 20)).ToArray()) {
+        foreach (var creature in Game.Instance.State.Units.Where(creature => NineSwordsAreaPreview.Earthstrike(unit,creature)).ToArray()) {
             foreach (var command in creature.Commands.Raw.OfType<UnitUseAbility>().Where(command =>
                          command.IsStarted && !command.IsActed && !command.IsFinished && !command.Cutscene &&
                          command.Ability?.Blueprint?.Type == AbilityType.Spell).ToArray()) {
@@ -149,14 +149,20 @@ internal static class StoneDragonContent {
                 }).Success) command.ConcentrationCheckFailed = true;
             }
             if (!context.TriggerRule(new RuleSavingThrow(creature, SavingThrowType.Reflex,
-                18 + unit.Stats.Strength.Bonus) { Reason = context }).IsPassed)
+                18 + unit.Stats.Strength.Bonus + MartialStyleFeats.ManeuverSaveBonus(unit)) { Reason = context }).IsPassed)
                 WhiteRavenRules.Buff(creature, prone, unit, 1);
         }
     }
 
-    private static void Execute(UnitEntityData unit, TargetWrapper target, MechanicsContext context, Strike effect) {
+    private static bool HasMelee(UnitEntityData unit) =>
+        unit!=null && (unit.Body.PrimaryHand.Weapon ?? unit.Body.EmptyHandWeapon)?.Blueprint.IsMelee==true;
+    internal static void SingleMelee(UnitEntityData unit,TargetWrapper target,MechanicsContext context,int bonusDice,Action<RuleAttackWithWeapon> hit) =>
+        Execute(unit,target,context,new Strike {BonusDice=bonusDice,Hit=hit},needsGround:false);
+    internal static void Foehammer(UnitEntityData unit,TargetWrapper target,MechanicsContext context) =>
+        Execute(unit,target,context,new Strike {BonusDice=2,BypassPhysicalReduction=true},needsGround:false);
+    private static void Execute(UnitEntityData unit, TargetWrapper target, MechanicsContext context, Strike effect, bool needsGround=true) {
         var victim = target?.Unit;
-        if (!CanStrike(unit) || victim?.IsInGame != true || victim.State.IsDead || !unit.IsEnemy(victim)) return;
+        if ((needsGround ? !CanStrike(unit) : !HasMelee(unit)) || victim?.IsInGame != true || victim.State.IsDead || !unit.IsEnemy(victim)) return;
         var weapon = unit.Body.PrimaryHand.Weapon ?? unit.Body.EmptyHandWeapon;
         var attack = new RuleAttackWithWeapon(unit, victim, weapon, 0);
         Tagged.Add(attack, effect);
@@ -170,7 +176,7 @@ internal static class StoneDragonContent {
     }
     private static bool Fortitude(RuleAttackWithWeapon hit, int baseDc, int dcAdjustment = 0) =>
         Rulebook.Trigger(new RuleSavingThrow(hit.Target, SavingThrowType.Fortitude,
-            baseDc + hit.Initiator.Stats.Strength.Bonus + dcAdjustment) { Reason = hit.Reason }).IsPassed;
+            baseDc + hit.Initiator.Stats.Strength.Bonus + dcAdjustment + MartialStyleFeats.ManeuverSaveBonus(hit.Initiator)) { Reason = hit.Reason }).IsPassed;
     private static void Immobilize(RuleAttackWithWeapon hit, int save) {
         if (Grounded(hit.Target) && !hit.Target.State.IsDead && (save == 0 || !Fortitude(hit, save)))
             WhiteRavenRules.Buff(hit.Target, immobilize, hit.Initiator, 1);

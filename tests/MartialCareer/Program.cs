@@ -1,0 +1,83 @@
+using Qqyx3RExpansion.NineSwords;
+using System.Text.Json;
+int n=0;
+void Check(bool ok) { if(!ok)throw new Exception($"assert {n+1}"); n++; }
+var a=new MartialCareerState();
+var w=a.For(MartialTrack.Warblade);
+var c=a.For(MartialTrack.Crusader);
+w.Known.Add("x"); w.Readied.Add("x");
+c.Known.AddRange(["x","b","c","d","e"]); c.Readied.AddRange(c.Known);
+Check(!w.TryCommit("x",()=>false)); Check(w.Spent.Count==0);
+var warBlade = new MartialMoveSource(MartialTrack.Warblade,"x");
+Check(a.CanUse(warBlade, false)); Check(a.TryCommit(warBlade,()=>!w.Reserve("x"))); Check(!a.CanUse(warBlade,false)); Check(a.CanUse(warBlade,true)); Check(!w.TryCommit("x",()=>true)); Check(c.Spent.Count==0);
+var rng=new Random(222);
+c.StartGrants(2,rng); Check(c.GrantCursor==2);
+var withheld = new MartialMoveSource(MartialTrack.Crusader, c.GrantOrder.Last());
+Check(!a.CanUse(withheld,false)); Check(!a.TryCommit(withheld, () => throw new Exception("withheld must not commit")));
+var granted = new MartialMoveSource(MartialTrack.Crusader, c.GrantOrder.First());
+Check(a.CanUse(granted,false)); Check(a.TryCommit(granted, () => true)); Check(!a.TryCommit(granted, () => true)); Check(w.Spent.SequenceEqual(["x"]));
+Check(c.EndOwnTurn(1,2)); Check(c.GrantCursor==3); Check(!c.EndOwnTurn(1,2));
+Check(c.EndOwnTurn(2,2)); Check(c.EndOwnTurn(3,2)); Check(c.GrantCursor==5);
+var b=JsonSerializer.Deserialize<MartialCareerState>(JsonSerializer.Serialize(a,new JsonSerializerOptions {IncludeFields=true}),new JsonSerializerOptions {IncludeFields=true});
+var d=b.For(MartialTrack.Crusader);
+Check(d.GrantOrder.SequenceEqual(c.GrantOrder)); Check(d.GrantCursor==5); Check(!d.EndOwnTurn(3,2));
+Check(d.EndOwnTurn(4,2)); Check(d.GrantCursor==2); Check(c.EndOwnTurn(4,2)); Check(d.GrantOrder.SequenceEqual(c.GrantOrder));
+Check(b.For(MartialTrack.Warblade).Spent.SequenceEqual(["x"]));
+Check(b.For(MartialTrack.Swordsage).Known.Count==0);
+var unity = Newtonsoft.Json.JsonConvert.SerializeObject(a,new Newtonsoft.Json.JsonSerializerSettings {
+    PreserveReferencesHandling=Newtonsoft.Json.PreserveReferencesHandling.Objects
+});
+Check(unity.Contains("\"Tracks\"") && unity.Contains("\"GrantRandomState\""));
+var loadedUnity = Newtonsoft.Json.JsonConvert.DeserializeObject<MartialCareerState>(unity);
+Check(loadedUnity.For(MartialTrack.Warblade).Spent.SequenceEqual(["x"]));
+Check(loadedUnity.For(MartialTrack.Crusader).GrantOrder.SequenceEqual(c.GrantOrder));
+Check(loadedUnity.For(MartialTrack.Crusader).GrantRandomState==c.GrantRandomState);
+var grantBonus=a.For(MartialTrack.Crusader);
+grantBonus.StartGrants(3,new Random(311));
+Check(grantBonus.GrantCursor==3);
+var justDealt=grantBonus.GrantOrder[0];
+Check(grantBonus.Reserve(justDealt)); Check(grantBonus.RecoverOne(justDealt,true));
+Check(grantBonus.IsGranted(justDealt)); Check(grantBonus.GrantCursor==3);
+var restoreEarly=grantBonus.GrantOrder.Last();
+grantBonus.Spent.Add(restoreEarly);
+Check(grantBonus.RecoverOne(restoreEarly,true)); Check(grantBonus.IsGranted(restoreEarly));
+Check(grantBonus.GrantCursor==4 && grantBonus.GrantOrder.Distinct().Count()==5);
+Check(!grantBonus.RecoverOne(restoreEarly,true)); Check(grantBonus.EndOwnTurn(1,3));
+Check(grantBonus.EndOwnTurn(2,3)); Check(grantBonus.GrantCursor==3);
+Check(w.Spent.SequenceEqual(["x"]));
+Check(a.UniqueKnown(Array.Empty<string>()).Count(k=>k=="x")==1);
+Check(a.UniqueKnown(Array.Empty<string>(),warBlade).Contains("x"));
+var onlyWar="sole-move";
+w.Known.Add(onlyWar);
+Check(!a.UniqueKnown(Array.Empty<string>(),new MartialMoveSource(MartialTrack.Warblade,onlyWar)).Contains(onlyWar));
+Check(a.UniqueKnown([onlyWar],new MartialMoveSource(MartialTrack.Warblade,onlyWar)).Contains(onlyWar));
+Check(a.UniqueKnown(["x","x"]).Count(k=>k=="x")==1);
+var recovery = a.For(MartialTrack.Swordsage);
+recovery.Known.AddRange(["first","second"]); recovery.Readied.AddRange(recovery.Known);
+Check(recovery.PickRecovery()==null);
+Check(recovery.Reserve("first") && recovery.PickRecovery()=="first");
+recovery.RecoveryChoice="stale"; Check(recovery.PickRecovery()=="first");
+Check(recovery.Reserve("second") && recovery.PickRecovery()==null);
+recovery.RecoveryChoice="second"; Check(recovery.PickRecovery()=="second");
+Check(recovery.RecoverOne(recovery.PickRecovery(),false) && recovery.PickRecovery()=="first");
+var careerSwaps=new MartialCareerState();
+foreach(var t in new[]{MartialTrack.Swordsage,MartialTrack.Crusader,MartialTrack.Warblade}){
+    var s=careerSwaps.For(t);s.Known.AddRange(["old","spare"]);s.Readied.AddRange(s.Known);
+    s.Spent.Add("old");s.EnabledReactions.Add("old");s.RecoveryChoice="old";
+    Check(s.ReplacementSlot(3)==0 && s.ReplacementSlot(4)==4 && s.ReplacementSlot(5,3)==0);
+    Check(s.ReplacementSlot(8,3)==6 && s.ReplacementSlot(8,4)==8 && s.ReplacementSlot(30,10)==0);
+}
+foreach(var t in new[]{MartialTrack.Crusader,MartialTrack.Swordsage}) {
+    var s=careerSwaps.For(t);
+    Check(!s.ExchangeKnown("old","spare",4));
+    Check(!s.ExchangeKnown("absent","new",4));
+    Check(s.ExchangeKnown("old","new",4) && !s.ExchangeKnown("new","old",4));
+    Check(s.ReplacementSlot(5)==0 && s.ReplacementSlot(6)==6);
+    Check(s.Known.SequenceEqual(["new","spare"]) && s.Readied.SequenceEqual(["new","spare"]));
+    Check(!s.Spent.Contains("old")&&!s.EnabledReactions.Contains("old")&&s.RecoveryChoice==null);
+    var wb=careerSwaps.For(MartialTrack.Warblade);
+    Check(wb.Known.Contains("old") && wb.Readied.Contains("old") && wb.EnabledReactions.Contains("old") && wb.ReplacementLevels.Count==0);
+}
+var restoredSwaps=Newtonsoft.Json.JsonConvert.DeserializeObject<MartialCareerState>(Newtonsoft.Json.JsonConvert.SerializeObject(careerSwaps));
+Check(restoredSwaps.For(MartialTrack.Swordsage).ReplacementSlot(5)==0 && restoredSwaps.For(MartialTrack.Crusader).ReplacementSlot(6)==6 && restoredSwaps.For(MartialTrack.Warblade).ReplacementSlot(4)==4);
+Console.WriteLine($"{n} checks passed.");

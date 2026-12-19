@@ -52,7 +52,7 @@ internal static class PsionL10 {
         var destructionIcon=PsionPowers.RequireIcon("icon_absolute_destruction.png");
         var slashingIcon=PsionPowers.RequireIcon("icon_thousand_thought_slash.png");
         var iron=Buff(Iron,IronBuff,"Ironclad Defense","铁壁防御",armorIcon)
-            .AddComponent(new AddEffectFastHealing { Heal=Healing })
+            .AddComponent(new AddEffectFastHealing { Heal=Healing, Bonus=0 })
             .AddComponent(new PsionL10AdditiveResistance());
         foreach(var stat in new[]{StatType.AC,StatType.SaveFortitude,StatType.SaveReflex,StatType.SaveWill})
             iron.AddComponent(new AddContextStatBonus {

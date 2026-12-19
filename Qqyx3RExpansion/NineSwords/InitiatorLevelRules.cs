@@ -10,6 +10,12 @@ internal static class InitiatorLevelRules {
         return checked(fullLevels + halfLevels / 2);
     }
 
+    internal static int WithMythicBonus(int baseIl,int trackLevel,int mythicRank,bool hasFeat) =>
+        checked(baseIl+(hasFeat && trackLevel>0 ? Math.Max(0,mythicRank) : 0));
+
+    internal static int AllowanceTableLevel(int trackLevel,int finalInitiatorLevel) =>
+        trackLevel<=0 ? 0 : Math.Min(20,finalInitiatorLevel);
+
     internal static int HighestManeuverRank(int initiatorLevel) {
         if (initiatorLevel < 0) throw new ArgumentOutOfRangeException(nameof(initiatorLevel));
         // IL 0 has no entry in the original level table; no class-unlock floor is assumed.

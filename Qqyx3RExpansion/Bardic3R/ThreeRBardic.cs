@@ -1,4 +1,5 @@
 #if QQYX_3R_112
+using Qqyx3RExpansion.NineSwords;
 using System.Runtime.CompilerServices;
 using BlueprintCore.Blueprints.CustomConfigurators.Classes;
 using BlueprintCore.Blueprints.Configurators.UnitLogic.ActivatableAbilities;
@@ -111,10 +112,13 @@ internal static class ThreeRBardic {
             "开始激发勇气时，你可以改为选择龙火鼓舞。受影响的盟友保留原有豁免加值，但不获得这次演奏的攻击检定和武器伤害加值。激发勇气原本每提供 1 点攻击加值，盟友的武器命中就额外造成 1d6 点能量伤害。伤害类型取决于你选择的龙之血脉或已有的龙族血脉；没有明确血脉类型时为火焰。此演奏沿用激发勇气的启动动作，消耗同一个演奏轮数池。");
         // Same native aura, cost, lingering behavior and activation group. The root context
         // identifies the alternate toggle all the way down to each recipient buff.
-        ActivatableAbilityConfigurator.New("Qqyx3R.DragonfireInspirationToggle",FireToggle)
-            .CopyFrom(BlueprintTool.GetRef<BlueprintActivatableAbilityReference>(Courage))
-            .SetDisplayName(fn).SetDescription(fd).SetIcon(fireActionIcon)
-            .SetIsOnByDefault(false).Configure();
+        var normalCourage=BlueprintTool.Get<BlueprintActivatableAbility>(Courage);
+        var fireToggle=ActivatableAbilityConfigurator.New("Qqyx3R.DragonfireInspirationToggle",FireToggle)
+            .CopyFrom(normalCourage.ToReference<BlueprintActivatableAbilityReference>(),_=>false)
+            .SetDisplayName(fn).SetDescription(fd).SetIcon(fireActionIcon).SetIsOnByDefault(false);
+        foreach(var component in normalCourage.ComponentsArray)
+            fireToggle.AddComponent((BlueprintComponent)AccessTools.Method(typeof(object),"MemberwiseClone").Invoke(component,null));
+        fireToggle.Configure();
         FeatureConfigurator.New("Qqyx3R.DragonfireInspiration", FireFeat).SkipAddToSelections()
             .SetDisplayName(fn).SetDescription(fd).SetIcon(dragonfireIcon).SetGroups(FeatureGroup.Feat)
             .AddPrerequisiteStatValue(StatType.Charisma,11)
@@ -212,7 +216,7 @@ internal static class ThreeRBardic {
         (Flags(ctx)&HolyFlag)!=0 && Good(ctx.MaybeCaster);
     private static bool Vest(MechanicsContext ctx) => (Flags(ctx)&VestFlag)!=0;
     private static bool Dragon(MechanicsContext ctx) => Id(ctx?.Root.AssociatedBlueprint)==FireToggle;
-    private static bool IsCourageEffect(string id) => id is CourageEffect or CourageMythic;
+    private static bool IsCourageEffect(string id) => id is CourageEffect or CourageMythic or WhiteRavenSong.Morale or WhiteRavenSong.Mythic;
     private static readonly ConditionalWeakTable<RuleAttackRoll, object> DragonRiders = new();
 
     internal static int HolyDice(string song) => song switch {
@@ -220,6 +224,7 @@ internal static class ThreeRBardic {
     };
     private static string CompatibleSong(BlueprintActivatableAbility toggle) {
         string id=Id(toggle);
+        if(id==WhiteRavenSong.Toggle)return Courage;
         if (id is Courage or FireToggle or Competence or Greatness or Heroics or Fascinate) return id;
         // Mod variants are compatible if they actually use an unchanged native aura.
         if (toggle.Group!=ActivatableAbilityGroup.BardicPerformance || toggle.Buff==null) return null;
@@ -272,6 +277,8 @@ internal static class ThreeRBardic {
     [HarmonyPatch(typeof(ContextRankConfig), "GetBaseValue")]
     private static class VestRanks {
         private static void Postfix(ContextRankConfig __instance, MechanicsContext context, ref int __result) {
+            if (Id(__instance.OwnerBlueprint)==WhiteRavenSong.Morale && __instance.Type==AbilityRankType.Default)
+                __result = WhiteRavenSong.EffectiveLevel(context?.MaybeCaster);
             if (IsCourageEffect(Id(__instance.OwnerBlueprint)) && __instance.Type == AbilityRankType.Default
                 && Vest(context)) __result += BardVest.PerformanceLevelBonus;
         }
@@ -288,11 +295,11 @@ internal static class ThreeRBardic {
         private static void Prefix(ModifiableValue __instance, ref int value, EntityFactComponent source) {
             if (!Ready || value==0 || source?.Fact is not Buff effect) return;
             var id=Id(effect.Blueprint);
-            if (id is not (CourageEffect or CourageMythic or CompetenceEffect or CompetenceMythic or GreatnessEffect or HeroicsEffect)) return;
+            if (id is not (CourageEffect or CourageMythic or WhiteRavenSong.Morale or WhiteRavenSong.Mythic or CompetenceEffect or CompetenceMythic or GreatnessEffect or HeroicsEffect)) return;
             var stat=__instance.Type;
             bool saves=stat is StatType.SaveFortitude or StatType.SaveReflex or StatType.SaveWill;
             bool songModifier=id switch {
-                CourageEffect or CourageMythic => stat is StatType.AdditionalAttackBonus or StatType.AdditionalDamage ||
+                CourageEffect or CourageMythic or WhiteRavenSong.Morale or WhiteRavenSong.Mythic => stat is StatType.AdditionalAttackBonus or StatType.AdditionalDamage ||
                     saves && source.SourceBlueprintComponent is SavingThrowContextBonusAgainstDescriptor,
                 CompetenceEffect or CompetenceMythic => stat.IsSkill(),
                 GreatnessEffect => stat is StatType.AdditionalAttackBonus or StatType.SaveFortitude or StatType.TemporaryHitPoints,

@@ -15,12 +15,15 @@ internal static class FeatPools {
     private const string Wizard = "8c3102c2ff3b69444b139a98521a4899";
     private const string Fighter = "41c8486641f7d6d4283ca9dae4147a9f";
     private const string Mythic = "9ee0f6745f555484299b0a1563b99d81";
+    private const string MythicAbility = "ba0e5a900b775be4a99702f1ed08914d";
     private static readonly Dictionary<string, HashSet<BlueprintGuid>> Registered = new(StringComparer.Ordinal);
 
     internal static void AddToBasicFeats(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(Basic,feats);
     internal static void AddToWizardFeats(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(Wizard,feats);
     internal static void AddToFighterFeats(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(Fighter,feats);
     internal static void AddToMythicFeats(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(Mythic,feats);
+
+    internal static void AddToMythicAbilities(params Blueprint<BlueprintFeatureReference>[] feats)=>Add(MythicAbility,feats);
 
     private static void Add(string id,Blueprint<BlueprintFeatureReference>[] feats) {
         if(feats==null || feats.Length==0) return;

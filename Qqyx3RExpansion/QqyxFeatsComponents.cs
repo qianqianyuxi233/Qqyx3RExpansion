@@ -38,12 +38,10 @@ public class ShadowBladeDamage : UnitFactComponentDelegate, IInitiatorRulebookHa
         if (evt.Weapon == null) return;
         var weapon = evt.Weapon.Blueprint;
         if (weapon == null || weapon.Type == null) return;
-        // 只对娴熟武器（轻型武器、细剑、鞭子等）
-        if (!weapon.Type.Category.HasSubCategory(WeaponSubCategory.Finessable)) return;
-
-        var finesse = m_FinesseFeat == null ? null : m_FinesseFeat.Get();
-        if (finesse != null && !evt.Initiator.Descriptor.HasFact(finesse)) return;
-
+        var unit=evt.Initiator;
+        if(unit==null || !weapon.IsMelee ||
+            !NineSwords.DisciplineWeapons.IsPreferred("shadow",weapon.Type.Category) ||
+            !NineSwords.WhiteRavenSong.ActiveStance(unit,"shadow"))return;
         int dexBonus = evt.Initiator.Stats.Dexterity.Bonus;
         if (dexBonus == 0) return;
 

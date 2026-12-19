@@ -35,6 +35,8 @@ internal static class TrainingDummy {
         unit.m_Type = template.m_Type;
         unit.m_Race = template.m_Race;
         unit.CustomizationPreset = template.CustomizationPreset;
+        // A missing portrait reference crashes the native turn-based initiative tracker.
+        unit.PortraitSafe = Kingmaker.Blueprints.Root.BlueprintRoot.Instance.UIRoot.MalePlaceholderPortrait;
         unit.Faction = template.Faction;
         unit.FactionOverrides = template.FactionOverrides ?? new FactionOverrides();
         unit.Body.m_EmptyHandWeapon = template.Body.m_EmptyHandWeapon;

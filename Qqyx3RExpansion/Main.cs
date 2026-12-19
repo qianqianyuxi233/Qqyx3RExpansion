@@ -151,7 +151,18 @@ public static class Main {
                 ConfigureSafely("拔刀术", Iaijutsu.Configure);
                 ConfigureSafely("武士（新基础职业）", OaSamurai.Configure);
                 ConfigureSafely("Nine Swords - Warblade", NineSwords.Warblade.Configure);
+                ConfigureSafely("Nine Swords - Extra Careers", NineSwords.MartialClasses.Configure);
+                ConfigureSafely("Nine Swords - Mythic Initiator", NineSwords.MartialMythicInitiator.Configure);
+                ConfigureSafely("Nine Swords - Mythic Dual Stance", NineSwords.MartialMythicDualStance.Configure);
                 ConfigureSafely("Nine Swords - White Raven", () => { NineSwords.WhiteRaven.Configure(); NineSwords.WhiteRavenPanel.Attach(); });
+                ConfigureSafely("Nine Swords - Gear", NineSwords.MartialGear.Configure);
+                ConfigureSafely("Nine Swords - Battle Feats", NineSwords.MartialBattleFeats.Configure);
+                ConfigureSafely("Nine Swords - Recovery Feats", NineSwords.MartialRecoveryFeats.Configure);
+                ConfigureSafely("Nine Swords - Training Feats", NineSwords.MartialTrainingFeats.Configure);
+                ConfigureSafely("Nine Swords - Style Feats", NineSwords.MartialStyleFeats.Configure);
+                ConfigureSafely("Nine Swords - Stone Power", NineSwords.MartialStonePower.Configure);
+                ConfigureSafely("Nine Swords - Setting Sun Attack", NineSwords.SettingSunStunning.Configure);
+                ConfigureSafely("Nine Swords - Unarmed Feats", NineSwords.MartialUnarmedFeats.Configure);
                 // 拔刀师是进阶职业，前提要用到拔刀术与快速拔刀术
                 ConfigureSafely("拔刀师（进阶职业）", IaijutsuMaster.Configure);
                 // 魂之弓是进阶职业：先建「投掷灵刃」专长，再建职业本体
@@ -192,6 +203,7 @@ public static class Main {
                 ConfigureSafely("3R Bardic feats", Bardic3R.ThreeRBardic.Configure);
                 ConfigureSafely("Vest of Legends", Bardic3R.BardVest.Configure);
                 ConfigureSafely("Courage enhancements", () => { Bardic3R.BardicCourageExtras.Configure(); Log?.Log("[Bardic3R] Registered: Courage enhancements"); });
+                ConfigureSafely("Nine Swords - Song of the White Raven", NineSwords.WhiteRavenSong.Configure);
                 ConfigureSafely("Snowflake Wardance", () => { Bardic3R.BardicWardance.Configure(); Log?.Log("[Bardic3R] Registered: Snowflake Wardance"); });
                 ConfigureSafely("Creaking Cacophony", () => { Bardic3R.BardicCacophony.Configure(); Log?.Log("[Bardic3R] Registered: Creaking Cacophony"); });
                 ConfigureSafely("3R Polymorph", Polymorph3R.ThreeRPolymorphSpells.Configure);

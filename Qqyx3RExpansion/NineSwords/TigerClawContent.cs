@@ -26,7 +26,7 @@ using TurnBased.Controllers;
 
 namespace Qqyx3RExpansion.NineSwords;
 
-internal static class TigerClawContent {
+internal static partial class TigerClawContent {
     private const string Flow = "tiger";
     internal const string PounceKey = "tigerPouncingCharge";
     private const string Blood = "tigerBloodInWater", Leap = "tigerSuddenLeap";
@@ -34,14 +34,13 @@ internal static class TigerClawContent {
     private const string Fang = "tigerWolfFang", Moon = "tigerClawMoon", Wolf = "tigerRabidWolf", Bear = "tigerRabidBear",
         Ripper = "tigerFleshRipper", Raptor = "tigerSoaringRaptor";
     private static BlueprintBuff reckless, ripped, slowed, slowedHalf;
-    private sealed class BloodState { internal TimeSpan Until; internal int Count; }
-    private sealed record Strike(int Dice, int Accuracy, int Confirm, UnitEntityData Source, UnitEntityData Target);
-    private static readonly ConditionalWeakTable<UnitEntityData,BloodState> BloodCounts=new();
+    private sealed record Strike(int Dice, int Confirm);
     private static readonly ConditionalWeakTable<RuleAttackWithWeapon,Strike> Strikes=new();
     private static readonly ConditionalWeakTable<RulePrepareDamage,object> PaidDamage=new();
     private static readonly object Paid=new();
 
     internal static void Configure() {
+        ConfigureRemaining();
         reckless=Status("Reckless","狂攻破绽","防御等级降低 4 点，直到你的下个回合。","7818c291085c4eac900702efb6ef0f90",
             new AddStatBonus { Stat=StatType.AC, Descriptor=ModifierDescriptor.Penalty, Value=-4 });
         ripped=Status("Ripped","撕裂","攻击和防御等级降低 4 点。","7818c291085c4eac900702efb6ef0f91",
@@ -106,7 +105,7 @@ internal static class TigerClawContent {
     private static bool Active(UnitEntityData u,string key)=>WhiteRaven.Available && WhiteRavenRules.Has(u,WhiteRaven.Find(key)?.Buff);
     private static Kingmaker.EntitySystem.EntityFact BloodFact(UnitEntityData u)=>u?.Buffs.GetBuff(WhiteRaven.Find(Blood)?.Buff);
     private static TimeSpan Now=>Game.Instance.TimeController.GameTime;
-    private static int BloodBonus(UnitEntityData u) => Active(u,Blood) && BloodCounts.TryGetValue(u,out var b) && b.Until>Now?b.Count:0;
+    private static int BloodBonus(UnitEntityData u) => Active(u,Blood) && u.Get<TigerBloodStacks>() is {} b && b.UntilTicks>Now.Ticks ? b.Count : 0;
     private static RuleSkillCheck Check(UnitEntityData u,int dc)=>Rulebook.Trigger(new RuleSkillCheck(u,StatType.SkillAthletics,dc));
     private static ItemEntityWeapon Primary(UnitEntityData u)=>u?.Body.PrimaryHand.Weapon??u?.Body.EmptyHandWeapon;
     private static bool InReach(UnitEntityData u,UnitEntityData target) =>
@@ -157,13 +156,13 @@ internal static class TigerClawContent {
     private static void DoRipper(UnitEntityData u,TargetWrapper t,MechanicsContext ctx) {
         var target=t.Unit;var hit=Hit(u,target,Primary(u));
         if(hit?.AttackRoll is not { IsHit:true, ImmuneToCriticalHit:false } roll || target.State.IsDead)return;
-        if(ctx.TriggerRule(new RuleSavingThrow(target,SavingThrowType.Fortitude,13+Strength(u)){Reason=ctx}).IsPassed)return;
+        if(ctx.TriggerRule(new RuleSavingThrow(target,SavingThrowType.Fortitude,13+Strength(u) + MartialStyleFeats.ManeuverSaveBonus(u)){Reason=ctx}).IsPassed)return;
         WhiteRavenRules.Buff(target,ripped,u,roll.IsCriticalConfirmed&&!roll.FortificationNegatesCriticalHit?Math.Max(1,hit.WeaponStats.CriticalMultiplier):1);
     }
     private static void DoHamstring(UnitEntityData u,TargetWrapper t,MechanicsContext ctx) {
         var target=t.Unit;var hit=Hit(u,target,Primary(u));
         if(hit?.AttackRoll?.IsHit!=true || target.State.IsDead)return;
-        var passed=ctx.TriggerRule(new RuleSavingThrow(target,SavingThrowType.Fortitude,17+Strength(u)){Reason=ctx}).IsPassed;
+        var passed=ctx.TriggerRule(new RuleSavingThrow(target,SavingThrowType.Fortitude,17+Strength(u) + MartialStyleFeats.ManeuverSaveBonus(u)){Reason=ctx}).IsPassed;
         int rolled=UnityEngine.Random.Range(1,9);
         int dealt=passed?rolled/2:rolled;
         if(dealt>0)ctx.TriggerRule(new RuleDealStatDamage(u,target,StatType.Dexterity,DiceFormula.Zero,dealt){Reason=ctx});
@@ -172,8 +171,8 @@ internal static class TigerClawContent {
     }
     private static RuleAttackWithWeapon Hit(UnitEntityData u,UnitEntityData target,ItemEntityWeapon weapon,int dice=0,int accuracy=0,int confirm=0) {
         if(!InReach(u,target) || weapon?.Blueprint.IsMelee!=true || u.DistanceTo(target)>weapon.AttackRange.Meters+target.Corpulence+u.Corpulence+.1f)return null;
-        var hit=new RuleAttackWithWeapon(u,target,weapon,0);
-        Strikes.Add(hit,new Strike(dice,accuracy,confirm,u,target));
+        var hit=new RuleAttackWithWeapon(u,target,weapon,-accuracy); // Native subtracts this value; this adjustment belongs only to this swing.
+        Strikes.Add(hit,new Strike(dice,confirm));
         return Rulebook.Trigger(hit);
     }
     private static Strike Tagged(RuleAttackRoll roll) => roll?.RuleAttackWithWeapon is {} weapon && Strikes.TryGetValue(weapon,out var s)?s:null;
@@ -189,9 +188,6 @@ internal static class TigerClawContent {
     private static class Accuracy {
         private static void Prefix(RuleCalculateAttackBonus __instance) {
             var actor=__instance.Initiator;
-            if(Rulebook.CurrentContext?.PreviousEvent is RuleAttackRoll roll && Tagged(roll) is {} strike &&
-                actor==strike.Source && __instance.Target==strike.Target && strike.Accuracy!=0 && WhiteRavenRules.Fact(actor) is {} source)
-                __instance.AddModifier(strike.Accuracy,source,ModifierDescriptor.UntypedStackable);
             var blood=BloodBonus(actor);
             if(blood>0 && BloodFact(actor) is {} f && __instance.Target!=null && actor.IsEnemy(__instance.Target))
                 __instance.AddModifier(blood,f,ModifierDescriptor.UntypedStackable);
@@ -221,16 +217,16 @@ internal static class TigerClawContent {
             var actor=__instance.Initiator;var target=__instance.Target;
             if(!Active(actor,Blood) || target==null || !actor.IsEnemy(target) ||
                 __instance.AttackRoll is not { IsFake:false, IsHit:true, IsCriticalConfirmed:true, FortificationNegatesCriticalHit:false })return;
-            var b=BloodCounts.GetValue(actor,_=>new BloodState());
+            var b=actor.Ensure<TigerBloodStacks>();
             var now=Now;
-            b.Count=b.Until>now?b.Count+1:1;
-            b.Until=now+TimeSpan.FromMinutes(1);
+            b.Count=b.UntilTicks>now.Ticks ? b.Count+1 : 1;
+            b.UntilTicks=(now+TimeSpan.FromMinutes(1)).Ticks;
         }
     }
     [HarmonyPatch(typeof(WhiteRavenRules),nameof(WhiteRavenRules.Switch))]
     private static class ResetBlood {
         private static void Postfix(UnitEntityData u,bool __result) {
-            if(__result && !Active(u,Blood))BloodCounts.Remove(u);
+            if(__result && !Active(u,Blood) && u.Get<TigerBloodStacks>() is {} b) { b.Count=0; b.UntilTicks=0; }
         }
     }
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
@@ -240,4 +236,10 @@ internal static class TigerClawContent {
             WhiteRavenRules.Remove(__instance.Rider,reckless);
         }
     }
+}
+
+[Newtonsoft.Json.JsonObject(Newtonsoft.Json.MemberSerialization.OptIn)]
+public sealed class TigerBloodStacks : UnitPart {
+    [Newtonsoft.Json.JsonProperty] public int Count;
+    [Newtonsoft.Json.JsonProperty] public long UntilTicks;
 }

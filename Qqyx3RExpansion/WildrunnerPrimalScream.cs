@@ -213,6 +213,7 @@ internal static class WildrunnerPrimalScream {
             .AddComponent(new AddEffectFastHealing {
                 name = "$PrimalScream$FastHealing",
                 Heal = FastHealing,
+                Bonus = 0,
             })
             .Configure();
     }

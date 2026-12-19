@@ -1,12 +1,18 @@
 namespace Qqyx3RExpansion.NineSwords;
 internal static class NineSwordsIndex {
     internal sealed record Entry(string Flow,string Name,int Rank,string Type,string Action,string Status,string Detail);
-    internal static readonly (string Id,string Title)[] Flows = { ("白鸦","白鸦"),("diamond","钢魂"),("iron","铁心"),("石龙","石龙"),("tiger","虎爪") };
+    internal static readonly (string Id,string Title)[] Flows = { ("desert","\u6f20\u98ce\u6d41"),("sun","暮日流"),("shadow","\u5f71\u624b\u6d41"), ("白鸦","白鸦流"),("diamond","钢魂流"),("iron","铁心流"),("石龙","石龙流"),("devoted","\u8654\u5fc3\u6d41"),("tiger","虎爪流") };
     internal static string Canonical(string flow) => flow switch {
         "ironHeart" or "铁心" => "iron", "diamondMind" or "钢魂"=>"diamond",
-        "stoneDragon" or "stone"=>"石龙", "tigerClaw" or "虎爪"=>"tiger", "whiteRaven"=>"白鸦", _=>flow
+        "stoneDragon" or "stone"=>"石龙", "tigerClaw" or "虎爪"=>"tiger", "white" or "whiteRaven"=>"白鸦", _=>flow
     };
-    internal static readonly Entry[] All = {
+    internal static bool HasFlow(MartialTrack track,string flow) => track switch {
+        MartialTrack.Warblade => Canonical(flow) is "白鸦" or "diamond" or "iron" or "石龙" or "tiger",
+        MartialTrack.Swordsage => Canonical(flow) is "desert" or "sun" or "shadow" or "diamond" or "石龙" or "tiger",
+        MartialTrack.Crusader => Canonical(flow) is "白鸦" or "石龙" or "devoted",
+        _ => false
+    };
+    private static readonly Entry[] Legacy = {
         new("diamond","行在意前",2,"反击","开关／直觉","未开放","开关。开启后，在下一次反射豁免前自动用武技专注替代。"),
         new("diamond","飘雪剑",7,"攻击","整轮","未开放","同目标连续攻击，每击再减4；首次未命中或原目标出局即停，不自动转火。"),
         new("diamond","弹射斩",4,"攻击","整轮","未开放","整轮冲锋，无视困难地形的移动减速。"),
@@ -100,4 +106,5 @@ internal static class NineSwordsIndex {
         new("白鸦","胜利号角",7,"强化","迅捷","未开放","击倒敌人后，盟友选择一次额外近战或移动。"),
         new("白鸦","紧握优势",5,"步法","迅捷","未开放","在满足条件时额外迈出一步。"),
     };
+    internal static readonly Entry[] All = Legacy.Concat(NineSwordsExtraCatalog.Entries).ToArray();
 }

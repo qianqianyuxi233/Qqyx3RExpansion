@@ -3,7 +3,7 @@ using System;
 namespace Qqyx3RExpansion.NineSwords;
 
 internal static class WarbladeProgression {
-    // Indexed by class level, never effective initiator level. Level 20 keeps the supplied six slots.
+    // Uses the career allowance table level, not initiator level. Level 20 keeps the supplied six slots.
     private static readonly int[] Known = { 0, 3,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13 };
     private static readonly int[] Ready = { 0, 3,3,3,4,4,4,4,4,4,5,5,5,5,5,6,6,6,6,6,6 };
     private static readonly int[] Stances = { 0, 1,1,1,2,2,2,2,2,2,3,3,3,3,3,3,4,4,4,4,4 };

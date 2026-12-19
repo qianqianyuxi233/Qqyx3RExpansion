@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net9.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings></PropertyGroup>
+<ItemGroup><Compile Include="../../Qqyx3RExpansion/NineSwords/MartialCareerState.cs" /></ItemGroup>
+<PropertyGroup><WrathInstallDir Condition="'$(WrathInstallDir)' == ''">E:/WotR-Tests/Psionics</WrathInstallDir></PropertyGroup>
+<ItemGroup><Reference Include="Newtonsoft.Json" HintPath="$(WrathInstallDir)/Wrath_Data/Managed/Newtonsoft.Json.dll"/></ItemGroup>
+</Project>

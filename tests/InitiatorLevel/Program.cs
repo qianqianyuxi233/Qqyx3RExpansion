@@ -71,6 +71,34 @@ Equal(0,WhiteRavenPolicy.ShouldStun(true,false,false)?1:0,"leader only is not en
 Equal(0,WhiteRavenPolicy.ShouldStun(false,true,false)?1:0,"ally only is not enough");
 Equal(0,WhiteRavenPolicy.ShouldStun(true,true,true)?1:0,"no repeat stun per batch");
 Equal(1,WhiteRavenPolicy.ShouldStun(true,true,false)?1:0,"both sources hit");
+Equal(14,InitiatorLevelRules.WithMythicBonus(8,4,6,true),"one grant of current mythic rank to owned track");
+Equal(11,InitiatorLevelRules.WithMythicBonus(5,1,6,true),"second owned track starts from its own IL");
+Equal(8,InitiatorLevelRules.WithMythicBonus(8,4,6,false),"no feat, no mythic change");
+Equal(5,InitiatorLevelRules.WithMythicBonus(5,0,6,true),"unowned career keeps fallback IL");
+Equal(17,InitiatorLevelRules.WithMythicBonus(16,16,1,true),"rank one counts immediately");
+Equal(9,InitiatorLevelRules.HighestManeuverRank(InitiatorLevelRules.WithMythicBonus(20,20,10,true)),"learnable circle cap stays at nine");
+Equal(10,InitiatorLevelRules.AllowanceTableLevel(7,10),"all allowances lookup crosses career breakpoint");
+Equal(20,InitiatorLevelRules.AllowanceTableLevel(19,27),"allowance table caps at twenty");
+Equal(10,InitiatorLevelRules.AllowanceTableLevel(7,10),"ordinary multiclass quotas use IL without feat");
+Equal(0,InitiatorLevelRules.AllowanceTableLevel(0,10),"unowned track does not gain readiness");
+Equal(3,InitiatorLevelRules.AllowanceTableLevel(2,3),"different career uses own actual level");
+var mythicWarblade = WarbladeProgression.At(InitiatorLevelRules.AllowanceTableLevel(3,4));
+Equal(5,mythicWarblade.Known,"mythic allowance reaches Warblade fourth-row known");
+Equal(4,mythicWarblade.Readied,"mythic allowance reaches Warblade fourth-row ready");
+Equal(2,mythicWarblade.Stances,"mythic allowance reaches Warblade fourth-row stance");
+int multiMythicIl=InitiatorLevelRules.WithMythicBonus(InitiatorLevelRules.Calculate(3,6),3,2,true);
+Equal(8,multiMythicIl,"three own plus three half-other plus two mythic");
+Equal(8,InitiatorLevelRules.AllowanceTableLevel(3,multiMythicIl),"quotas use same IL including half other careers");
+Equal(6,InitiatorLevelRules.AllowanceTableLevel(3,6),"ordinary multiclass raises quota table row");
+int warblade3Fighter4=InitiatorLevelRules.Calculate(3,4);
+Equal(5,warblade3Fighter4,"Warblade 3 Fighter 4 computes IL 5");
+int multiTable=InitiatorLevelRules.AllowanceTableLevel(3,warblade3Fighter4);
+Equal(5,multiTable,"Warblade 3 Fighter 4 uses fifth allowance row");
+var multiSlots=WarbladeProgression.At(multiTable);
+Equal(6,multiSlots.Known,"Warblade 3 Fighter 4 has W5 known quota");
+Equal(4,multiSlots.Readied,"Warblade 3 Fighter 4 has W5 prep quota");
+Equal(2,multiSlots.Stances,"Warblade 3 Fighter 4 has W5 stance quota");
+Equal(0,InitiatorLevelRules.AllowanceTableLevel(0,12),"unowned class never learns due to IL");
 Console.WriteLine($"Passed {checks} checks.");
 
 namespace Kingmaker.Blueprints.Classes {

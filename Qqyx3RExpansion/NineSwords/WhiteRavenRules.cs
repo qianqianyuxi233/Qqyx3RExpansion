@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using HarmonyLib;
 using Kingmaker;
+using Kingmaker.Controllers.Units;
+using Kingmaker.UnitLogic.Parts;
 using Kingmaker.EntitySystem.Entities;
 using Kingmaker.EntitySystem.Stats;
 using Kingmaker.Enums;
@@ -48,49 +50,85 @@ internal static class WhiteRavenRules {
         u.Buffs.AddBuff(b,caster,rounds<0 ? (TimeSpan?)null : TimeSpan.FromSeconds(rounds*6));
     }
     internal static Kingmaker.EntitySystem.EntityFact Fact(UnitEntityData u) =>
-        u?.Descriptor.Progression.Features.GetFact(Warblade.Aptitude);
+        u?.Descriptor.Progression.Features.GetFact(Warblade.Aptitude) ?? u?.Descriptor.Progression.Features.GetFact(MartialClasses.CrusaderProficiency);
+    internal static bool RecoveryTurn(UnitEntityData u) =>
+        u?.IsInCombat==true && (!WhiteRaven.IsTb ||
+            Game.Instance?.TurnBasedCombatController?.CurrentTurn is {} turn &&
+            !Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(turn) &&
+            (turn.Rider==u || turn.Mount==u) && (turn.IsActing || turn.CanEndTurn()));
     internal static bool CanRecover(UnitEntityData u) =>
         !LastUse.TryGetValue(u,out var m) || !m.Used || (WhiteRaven.IsTb ?
-            m.Turn!=Game.Instance?.TurnBasedCombatController?.CurrentTurn : UnityEngine.Time.time-m.Time>=6f);
-    internal static void MarkUse(UnitEntityData u) {
+            m.Turn!=Game.Instance?.TurnBasedCombatController?.CurrentTurn : m.Turn!=null || UnityEngine.Time.time-m.Time>=6f);
+    internal static bool RecoveryLocked(UnitEntityData u,MartialTrack track) =>
+        track==MartialTrack.Warblade && Has(u,WhiteRaven.RecoveryLock);
+    internal static void MarkUse(UnitEntityData u,MartialTrack track) {
+        if(track!=MartialTrack.Warblade)return;
         var m=LastUse.GetOrCreateValue(u);
-        m.Used=true;m.Turn=Game.Instance?.TurnBasedCombatController?.CurrentTurn;m.Time=UnityEngine.Time.time;
+        m.Used=true;
+        m.Turn=WhiteRaven.IsTb?Qqyx3RExpansion.Reactions.ReactionRuntime.ImmediateContext(u):null;
+        m.Time=UnityEngine.Time.time;
     }
     internal static void ClearEncounter(UnitEntityData unit) {
+        DevotedSpiritRemaining.ClearAuraRound(unit);
         LastUse.Remove(unit);NineSwordsImmediate.Clear(unit);Remove(unit,WhiteRaven.Covered);Remove(unit,WhiteRaven.FlatFooted);
         Remove(unit,WhiteRaven.RecoveryWindow);Remove(unit,WhiteRaven.RecoveryLock);
     }
 
-    internal static bool Switch(UnitEntityData u,WhiteRavenMove move) {
-        if (move?.Stance!=true || !WhiteRaven.Legal(u,move.Key)) return false;
-        if (Has(u,move.Buff)) {Remove(u,move.Buff);MarkUse(u);return true;}
-        var active=WhiteRaven.Moves.Where(m=>m.Stance && Has(u,m.Buff)).ToArray();
-        if(active.Length>=Warblade.ActiveStanceLimit(u)) Remove(u,active[0].Buff);
-        Buff(u,move.Buff,u,-1);MarkUse(u);return true;
+    internal static bool Switch(UnitEntityData u,WhiteRavenMove move, MartialTrack track=MartialTrack.Warblade) {
+        if (move?.Stance!=true || !WhiteRaven.Legal(u,new MartialMoveSource(track,move.Key))) return false;
+        var part=u.Get<WhiteRavenPart>();
+        if (Has(u,move.Buff)) {
+            if(part.StanceSource(move.Key)==track){Remove(u,move.Buff);part.ClearStanceSource(move.Key);}
+            else part.StanceSource(move.Key,track);
+            MarkUse(u,track);return true;
+        }
+        MakeRoomForStance(u,part);
+        Buff(u,move.Buff,u,-1);part.StanceSource(move.Key,track);MarkUse(u,track);return true;
     }
 
-    internal static void Use(UnitEntityData unit,string key,Kingmaker.Utility.TargetWrapper wrapper,MechanicsContext ctx) {
-        if (!WhiteRaven.Legal(unit,key))return;
+    internal static void MakeRoomForStance(UnitEntityData u,WhiteRavenPart part) {
+        var active=WhiteRaven.Moves.Where(m=>m.Stance && Has(u,m.Buff)).ToArray();
+        foreach(var old in active.Take(Math.Max(0,active.Length-Warblade.ActiveStanceLimit(u)+1))) {
+            Remove(u,old.Buff);part.ClearStanceSource(old.Key);
+        }
+    }
+
+    internal static void Use(UnitEntityData unit,MartialMoveSource source,Kingmaker.Utility.TargetWrapper wrapper,MechanicsContext ctx) {
+        var key=source.MoveId;
+        if (!WhiteRaven.Legal(unit,source))return;
         var part=unit.Get<WhiteRavenPart>();
+        if(key=="recoverOne"){part.RecoverSwordsage();return;}
         if(key=="recover"){Buff(unit,WhiteRaven.RecoveryWindow,unit,1);Buff(unit,WhiteRaven.RecoveryLock,unit,1);return;}
         if(key=="finish"){part.Recover();Remove(unit,WhiteRaven.RecoveryWindow);return;}
         var move=WhiteRaven.Find(key);
         if(move.Toggle) {
-            bool enabled=part.ToggleReaction(key);
+            bool enabled=part.ToggleReaction(source);
             if(enabled) Buff(unit,move.Buff,unit,-1); else Remove(unit,move.Buff);
             return;
         }
-        if(move.Stance){if(Switch(unit,move))NineSwordsContent.Execute(unit,key,wrapper,ctx);return;}
+        if(move.Stance){if(Switch(unit,move,source.Track))NineSwordsContent.Execute(unit,key,wrapper,ctx);return;}
+        if(!CanResolveManeuver(unit,key,wrapper) || !part.Commit(source, () => true))return;
+        ResolvePaidManeuver(unit,key,wrapper,ctx,source.Track);
+    }
+
+    internal static bool CanResolveManeuver(UnitEntityData unit,string key,Kingmaker.Utility.TargetWrapper wrapper) {
+        if(unit==null || !NineSwordsContent.Target(unit,key,wrapper))return false;
         var target=wrapper?.Unit;
-        if(!NineSwordsContent.Target(unit,key,wrapper))return;
-        if(key=="flank" && !Flanks(unit,target))return;
-        if (!part.Spend(move))return;
-        MarkUse(unit);
+        if(key=="flank" && !Flanks(unit,target))return false;
+        var weapon=unit.Body.PrimaryHand.Weapon ?? unit.Body.EmptyHandWeapon;
+        return NineSwordsContent.HasRule(key) || key is "cover" or "order" ||
+            (target?.IsInGame==true && !target.State.IsDead && unit.IsEnemy(target) && weapon?.Blueprint.IsMelee==true);
+    }
+
+    // Used by ordinary career activation and equipment/feat sources after their own spend validation.
+    internal static void ResolvePaidManeuver(UnitEntityData unit,string key,Kingmaker.Utility.TargetWrapper wrapper,MechanicsContext ctx,MartialTrack? career=null) {
+        var move=WhiteRaven.Find(key);
+        var target=wrapper?.Unit;
+        var weapon=unit.Body.PrimaryHand.Weapon ?? unit.Body.EmptyHandWeapon;
+        if(career.HasValue)MarkUse(unit,career.Value);
         if(NineSwordsContent.Execute(unit,key,wrapper,ctx))return;
         if(key=="cover"){Buff(unit,move.Buff,unit,3);return;}
         if(key=="order"){WhiteRavenResponse.StartMovement(unit);return;}
-        var weapon=unit.Body.PrimaryHand.Weapon ?? unit.Body.EmptyHandWeapon;
-        if(target?.IsInGame!=true || target.State.IsDead || weapon?.Blueprint.IsMelee!=true)return;
         var attack=new RuleAttackWithWeapon(unit,target,weapon,0);
         Strikes.Add(attack,new Strike(key));
         Rulebook.Trigger(attack);
@@ -100,8 +138,11 @@ internal static class WhiteRavenRules {
         u!=null && target!=null && u.State.CanAct && u.IsEnemy(target) && target.CombatState.EngagedBy.Contains(u);
     internal static bool Flanks(UnitEntityData u,UnitEntityData target) =>
         Threatens(u,target) && target.CombatState.IsFlanked;
-    internal static int AuraRank(UnitEntityData u,string stance) => Warblade.CurrentInitiatorLevel(u);
+    internal static int AuraRank(UnitEntityData u,string stance) => MartialSourceDispatch.Initiator(u,u.Get<WhiteRavenPart>()?.StanceSource(stance) ?? MartialTrack.Warblade);
     private sealed record Strike(string Key);
+    // Only the attack produced by this maneuver is tagged. Linked ally attacks and AoOs aren't.
+    internal static string StrikeSchool(RuleAttackWithWeapon attack) =>
+        attack!=null && Strikes.TryGetValue(attack,out _) ? "白鸦" : null;
     private static bool IsOwnWeaponDamage(RulePrepareDamage e, RuleAttackWithWeapon attack) =>
         attack!=null && !attack.SkipMainDamage && attack.Weapon!=null &&
         e.ParentRule.Reason?.Rule==attack && e.DamageBundle.Weapon==attack.Weapon && e.ParentRule.AttackRoll?.IsHit==true;
@@ -122,7 +163,7 @@ internal static class WhiteRavenRules {
             var a=__instance;var u=a.Initiator;var target=a.Target;
             if(a.Weapon?.Blueprint.IsMelee!=true || a.AttackRoll?.IsFake!=false)return;
             if(OrdinaryAttack.Scope==u && !a.IsCharge && !a.ExtraAttack && !a.IsAttackOfOpportunity && !Strikes.TryGetValue(a,out _) &&
-                Has(u,WhiteRaven.RecoveryWindow)){ u.Get<WhiteRavenPart>()?.Recover();Remove(u,WhiteRaven.RecoveryWindow); }
+                MartialCareerRecovery.IsOwnedBy(u,MartialTrack.Warblade) && Has(u,WhiteRaven.RecoveryWindow)){ u.Get<WhiteRavenPart>()?.Recover();Remove(u,WhiteRaven.RecoveryWindow); }
             if(!a.AttackRoll.IsHit)return;
             if(Has(u,WhiteRaven.Find("cover").Buff) && !Has(target,WhiteRaven.Covered)) {
                 Buff(target,WhiteRaven.Covered,u,-1);
@@ -206,26 +247,116 @@ internal static class WhiteRavenRules {
             Saves.Add(__instance,new object());
         }
     }
+    // One death spends one source even if both careers prepared it.
+    // Preserve the existing Warblade trigger first; Crusader must have dealt the maneuver this round.
+    private static MartialMoveSource? LegalRoar(UnitEntityData unit) {
+        var move=WhiteRaven.Find("roar");
+        var wb=new MartialMoveSource(MartialTrack.Warblade,"roar");
+        if(move?.Supports(wb.Track)==true && WhiteRaven.Legal(unit,wb))return wb;
+        var crusader=new MartialMoveSource(MartialTrack.Crusader,"roar");
+        return move?.Supports(crusader.Track)==true && WhiteRaven.Legal(unit,crusader)?crusader:null;
+    }
+    // Native damage and the next life tick are separate. A weak, single-use
+    // candidate is earned only by crossing the native damage death boundary.
+    // LastHandledDamage alone is unsafe: it also remembers previews and old hits.
+    private sealed class RoarKillCandidate {
+        internal UnitEntityData Killer;
+        internal int Damage;
+        internal int NonLethalDamage;
+        internal MartialMoveSource Source;
+    }
+    private static readonly ConditionalWeakTable<UnitEntityData,RoarKillCandidate> PendingRoarKills = new();
+
+    private static bool HasIndependentDeathCause(UnitEntityData target) {
+        var state=target.State;
+        var negativeLevels=target.Get<UnitPartNegativeLevels>()?.Count ?? 0;
+        return state.MarkedForDeath || state.ForceKill || state.HasCondition(UnitCondition.Petrified) ||
+            (negativeLevels>0 && negativeLevels>=target.Descriptor.Progression.CharacterLevel);
+    }
+    private static bool AtDamageDeathBoundary(UnitEntityData target) {
+        var state=target.State;
+        if(state.IsRegenerating || state.Features.Infallible)return false;
+        int hp=target.Stats.HitPoints;
+        int threshold=hp+target.Stats.Constitution*(state.Features.MythicHardToKill?2:1);
+        if(target.Damage>=threshold)return true;
+        bool canFallUnconscious=state.Features.AllowDyingCondition;
+        if(canFallUnconscious && target.IsPet)
+            canFallUnconscious=target.Master?.State.Features.AllowDyingCondition is {} flag && flag;
+        return !canFallUnconscious && target.Damage+target.DamageNonLethal>=hp;
+    }
     [HarmonyPatch(typeof(RuleDealDamage),nameof(RuleDealDamage.OnTrigger))]
-    private static class Kill {
-        static void Prefix(RuleDealDamage __instance,out bool __state) =>
-            __state=WhiteRaven.Available && __instance.Initiator.Get<WhiteRavenPart>()?.Ready(WhiteRaven.Find("roar"))==true &&
-                __instance.Target.State.IsConscious && __instance.Initiator.IsEnemy(__instance.Target) && !__instance.IsFake;
-        static void Postfix(RuleDealDamage __instance,bool __state) {
-            if(!__state || __instance.Target.HPLeft>=0 && !__instance.Target.State.IsDead)return;
-            var unit=__instance.Initiator;
-            if(!unit.IsInCombat || Has(unit,WhiteRaven.RecoveryLock) || unit.Get<WhiteRavenPart>()?.Spend(WhiteRaven.Find("roar"))!=true)return;
-            MarkUse(unit);
-            foreach(var ally in Friends(unit,60)) Buff(ally,WhiteRaven.Roar,unit,1);
+    private static class RoarDamage {
+        static void Prefix(RuleDealDamage __instance,out int? __state) {
+            __state=null;
+            var target=__instance.Target;
+            if(!WhiteRaven.Available || __instance.IsFake || target?.State.IsDead!=false ||
+                HasIndependentDeathCause(target))return;
+            if(PendingRoarKills.TryGetValue(target,out var pending) &&
+                pending.Damage==target.Damage && pending.NonLethalDamage==target.DamageNonLethal &&
+                AtDamageDeathBoundary(target)) {
+                // Extra damage before the engine ticks does not steal the lethal hit.
+                __state=target.Damage;
+                return;
+            }
+            PendingRoarKills.Remove(target);
+            if(!AtDamageDeathBoundary(target) && __instance.Initiator?.IsEnemy(target)==true &&
+                LegalRoar(__instance.Initiator)!=null)__state=target.Damage;
         }
+        static void Postfix(RuleDealDamage __instance,int? __state) {
+            var target=__instance.Target;
+            if(__state==null || target.Damage<=__state.Value || target.State.IsDead ||
+                !ReferenceEquals(target.LastHandledDamage,__instance) || !AtDamageDeathBoundary(target))return;
+            if(PendingRoarKills.TryGetValue(target,out var pending)) {
+                pending.Damage=target.Damage;
+                pending.NonLethalDamage=target.DamageNonLethal;
+                return;
+            }
+            PendingRoarKills.Add(target,new RoarKillCandidate {
+                Killer=__instance.Initiator,Damage=target.Damage,NonLethalDamage=target.DamageNonLethal
+            });
+        }
+    }
+    [HarmonyPatch(typeof(UnitLifeController),nameof(UnitLifeController.ForceTickOnUnit))]
+    private static class RoarDeath {
+        static void Prefix(UnitEntityData unit,out RoarKillCandidate __state) {
+            __state=null;
+            if(!PendingRoarKills.TryGetValue(unit,out var pending))return;
+            PendingRoarKills.Remove(unit); // Even prevention, knockouts, and script kills invalidate the hit.
+            if(!unit.State.IsDead && !HasIndependentDeathCause(unit) && AtDamageDeathBoundary(unit) &&
+                unit.Damage==pending.Damage && unit.DamageNonLethal==pending.NonLethalDamage &&
+                pending.Killer.IsEnemy(unit) && LegalRoar(pending.Killer) is {} source) {
+                pending.Source=source;
+                __state=pending;
+            }
+        }
+        static void Postfix(UnitEntityData unit,RoarKillCandidate __state) {
+            if(__state==null || !unit.State.IsDead || !WhiteRaven.Available)return;
+            var killer=__state.Killer;
+            if(killer.Get<WhiteRavenPart>()?.Commit(__state.Source,()=>true)!=true)return;
+            MarkUse(killer,__state.Source.Track);
+            foreach(var ally in Friends(killer,60)) Buff(ally,WhiteRaven.Roar,killer,1);
+        }
+    }
+    private static readonly ConditionalWeakTable<TurnController,object> PreparedRecoveryTurns = new();
+    private static void PrepareRecovery(UnitEntityData u,TurnController turn) {
+        if(u==null)return;
+        if(LastUse.TryGetValue(u,out var mark) && !ReferenceEquals(mark.Turn,turn))LastUse.Remove(u);
+        Remove(u,WhiteRaven.RecoveryWindow);
+        Remove(u,WhiteRaven.RecoveryLock);
     }
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class Round {
         static void Postfix(TurnController __instance) {
             if(!WhiteRaven.Available || Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance))return;
             Remove(__instance.Rider,WhiteRaven.FlatFooted);
-            Remove(__instance.Rider,WhiteRaven.RecoveryWindow);
-            Remove(__instance.Rider,WhiteRaven.RecoveryLock);
+            // Vanilla constructs a new controller per normal turn; the same controller
+            // can be prepared again after a move-only transition. Do not reopen recovery
+            // or clear its lock on that second Prepare.
+            if(!ReferenceEquals(Game.Instance?.TurnBasedCombatController?.CurrentTurn,__instance))return;
+            if(PreparedRecoveryTurns.TryGetValue(__instance,out _))return;
+            PreparedRecoveryTurns.Add(__instance,new object());
+            PrepareRecovery(__instance.Rider,__instance);
+            PrepareRecovery(__instance.Mount,__instance);
         }
     }
 }

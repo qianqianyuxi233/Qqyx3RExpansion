@@ -32,9 +32,10 @@ namespace Qqyx3RExpansion.NineSwords;
 
 internal static class IronHeartContent {
     internal const string Flow = "iron";
+    internal const string Tornado = "ironTornado", Vortex = "ironVortex";
     private const string Wind = "ironWind", Steely = "ironSteely", Punishing = "ironPunishing",
-        Disarm = "ironDisarm", Surge = "ironSurge", Tornado = "ironTornado", Dazing = "ironDazing",
-        Endurance = "ironEndurance", Finishing = "ironFinishing", Vortex = "ironVortex", Perfect = "ironPerfect", Mobile = "ironMobile", Dance = "ironDance", Parry = "ironParry", Exorcism = "ironExorcism", Scything = "ironScything";
+        Disarm = "ironDisarm", Surge = "ironSurge", Dazing = "ironDazing",
+        Endurance = "ironEndurance", Finishing = "ironFinishing", Perfect = "ironPerfect", Mobile = "ironMobile", Dance = "ironDance", Parry = "ironParry", Exorcism = "ironExorcism", Scything = "ironScything";
     private static BlueprintBuff _exposed, _dazed, _surge, _mobileDodge, _exorcismFull, _exorcismHalf, _scythe;
     private static ReactionTriggerSource<UnitEntityData> _surgeSelection;
     private static readonly ConditionalWeakTable<RuleCombatManeuver, object> DoNotApplySunder = new();
@@ -50,7 +51,9 @@ internal static class IronHeartContent {
         public bool Earned;
     }
     private static readonly ConditionalWeakTable<RuleAttackWithWeapon, Strike> Strikes = new();
-    private sealed record Strike(string Key, int Attack, int Dice, int Damage);
+    // Only strikes explicitly created by StrikeTarget (including a sweep's other victims).
+    internal static bool OwnStrike(RuleAttackWithWeapon attack) => attack!=null && Strikes.TryGetValue(attack,out _);
+    private sealed record Strike(string Key, int Attack, int Dice, int Damage, Kingmaker.EntitySystem.EntityFact Source);
     private static UnitCommand.CommandType Standard => UnitCommand.CommandType.Standard;
     private static UnitCommand.CommandType Swift => UnitCommand.CommandType.Swift;
 
@@ -70,7 +73,7 @@ internal static class IronHeartContent {
         _exorcismHalf = Status("ExorcismHalf","金刚伏魔","近战武器伤害 −2。",6,harmful:true);
         _scythe = Status("Scythe","收割之刃","本回合的第一次近战攻击命中时，追击另一敌人。",7);
         Add(Exorcism,"金刚伏魔",3,1,false,"标准动作。对手持制式近战武器的敌人进行一次破武战技检定，但并不损坏其装备。成功时，目标的近战武器伤害 −4，持续 10 轮；意志豁免成功（DC 13 + 你的力量调整值）则改为 −2。",Standard,NineSwordsTarget.Enemy,Exorcise,HasMelee,checkTarget:(u,t)=>HasManufacturedMelee(t?.Unit));
-        Add(Surge,"铁心之力",3,1,false,"标准动作。结束自身一项可解除且至少还会持续一轮的有害状态。多项时可选择；取消不会返还动作或招式。不能解除光环、区域效果或不可解除的状态。随后你的攻击检定获得 +2 士气加值，直到下一轮结束。",Standard,NineSwordsTarget.Self,UseSurge,u=>SurgeEffects(u).Length>0);
+        Add(Surge,"铁心之力",3,1,false,"标准动作。结束自身一项可解除且至少还会持续一轮的有害状态。有多项时，回合制可选择；若不能显示选择框，则解除剩余时间最长的一项。取消选择不会返还动作或招式。不能解除光环、区域效果或不可解除的状态。随后你的攻击检定获得 +2 士气加值，直到下一轮结束。",Standard,NineSwordsTarget.Self,UseSurge,u=>SurgeEffects(u).Length>0);
         Add(Tornado,"金属风暴",4,2,false,"标准动作。对每个相邻且在近战触及内的敌人各发动一次近战攻击，每次均使用最高基础攻击加值，并获得 +2 命中加值。",Standard,NineSwordsTarget.Self,(u,_,c)=>Sweep(u,c,Tornado,1,2),u=>Candidates(u,true).Any());
         Add(Dance,"剑舞之姿",5,2,true,"迅捷动作。在你主动进行近战武器攻击时，触及距离增加 5 尺。回合制中仅在自己的回合生效，不扩张借机攻击范围。",Swift,NineSwordsTarget.Self);
         Add(Dazing,"晕眩打击",5,2,false,"标准动作。发动一次近战攻击。命中后，目标必须通过强韧豁免（DC 15 + 你的力量调整值），否则晕眩 1 轮。",Standard,NineSwordsTarget.Enemy,DazingAttack,HasMelee);
@@ -118,6 +121,8 @@ internal static class IronHeartContent {
         u?.View!=null && v?.View!=null && w!=null && v.IsInGame && !v.State.IsDead &&
         u.IsEnemy(v) && u.CanAttack(v) &&
         u.DistanceTo(v)<=u.Corpulence+v.Corpulence+(adjacent?Math.Min(w.AttackRange.Meters,WhiteRavenRules.Ft(5)):w.AttackRange.Meters+ReachBonus(u,w))+.05f;
+    internal static bool AdjacentSweepVictim(UnitEntityData u,UnitEntityData v) =>
+        Valid(u,v,Melee(u),adjacent:true);
     private static IEnumerable<UnitEntityData> Candidates(UnitEntityData u,bool adjacent=false) {
         var w=Melee(u);
         return (Game.Instance?.State?.Units?.AsEnumerable() ?? Enumerable.Empty<UnitEntityData>())
@@ -127,7 +132,7 @@ internal static class IronHeartContent {
         var w=Melee(u);
         if(!Valid(u,v,w))return null;
         var a=new RuleAttackWithWeapon(u,v,w,0);
-        Strikes.Add(a,new Strike(key,bonus,dice,damage));
+        Strikes.Add(a,new Strike(key,bonus,dice,damage,c.SourceAbilityContext?.Ability?.Fact ?? c.SourceAbilityContext?.Ability?.SourceItem?.Ability ?? WhiteRavenRules.Fact(u)));
         return c.TriggerRule(a);
     }
     private static void WindAttack(UnitEntityData u,TargetWrapper t,MechanicsContext c) {
@@ -151,7 +156,7 @@ internal static class IronHeartContent {
     private static void DazingAttack(UnitEntityData u,TargetWrapper t,MechanicsContext c) {
         var v=t?.Unit;
         if(StrikeTarget(u,v,Dazing,0,0,0,c)?.AttackRoll?.IsHit==true && !v.State.IsDead &&
-            !c.TriggerRule(new RuleSavingThrow(v,SavingThrowType.Fortitude,15+u.Stats.Strength.Bonus){Reason=c}).IsPassed)
+            !c.TriggerRule(new RuleSavingThrow(v,SavingThrowType.Fortitude,15+u.Stats.Strength.Bonus + MartialStyleFeats.ManeuverSaveBonus(u)){Reason=c}).IsPassed)
             WhiteRavenRules.Buff(v,_dazed,u,1);
     }
     private static void Sweep(UnitEntityData u,MechanicsContext c,string key,int attacks,int bonus) {
@@ -168,7 +173,7 @@ internal static class IronHeartContent {
         var attempt=new RuleCombatManeuver(u,v,CombatManeuver.SunderArmor,null){Reason=c};
         DoNotApplySunder.Add(attempt,new object());
         if(!c.TriggerRule(attempt).Success) return;
-        var saved=c.TriggerRule(new RuleSavingThrow(v,SavingThrowType.Will,13+u.Stats.Strength.Bonus){Reason=c}).IsPassed;
+        var saved=c.TriggerRule(new RuleSavingThrow(v,SavingThrowType.Will,13+u.Stats.Strength.Bonus + MartialStyleFeats.ManeuverSaveBonus(u)){Reason=c}).IsPassed;
         WhiteRavenRules.Remove(v,saved?_exorcismFull:_exorcismHalf);
         WhiteRavenRules.Buff(v,saved?_exorcismHalf:_exorcismFull,u,10);
     }
@@ -181,24 +186,20 @@ internal static class IronHeartContent {
 
     [HarmonyPatch(typeof(RuleAttackWithWeapon),nameof(RuleAttackWithWeapon.OnTrigger))]
     private static class ScytheFollowUp {
-        static void Prefix(RuleAttackWithWeapon __instance,out bool __state) {
-            __state=false;
+        static void Postfix(RuleAttackWithWeapon __instance) {
             var u=__instance.Initiator;
-            if(_scythe==null || !WhiteRaven.OwnTurn(u) || __instance.IsAttackOfOpportunity || __instance.ExtraAttack ||
-                __instance.Weapon?.Blueprint.IsMelee!=true || Warblade.ClassLevel(u.Descriptor)<1)return;
+            if(_scythe==null || u==null || !WhiteRaven.OwnTurn(u) || __instance.IsAttackOfOpportunity || __instance.ExtraAttack ||
+                __instance.Weapon?.Blueprint.IsMelee!=true || __instance.AttackRoll is not {IsFake:false} ||
+                Warblade.ClassLevel(u.Descriptor)<1)return;
             var turn=Game.Instance.TurnBasedCombatController.CurrentTurn;
             if(Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(turn))return;
             var window=FirstAttacks.GetOrCreateValue(u);
             if(window.Turn!=turn){window.Turn=turn;window.Attacked=false;}
             if(window.Attacked)return;
             window.Attacked=true;
-            __state=WhiteRavenRules.Has(u,_scythe);
-        }
-        static void Postfix(RuleAttackWithWeapon __instance,bool __state) {
-            if(!__state)return;
-            var u=__instance.Initiator;
+            if(!WhiteRavenRules.Has(u,_scythe))return;
             WhiteRavenRules.Remove(u,_scythe);
-            if(__instance.AttackRoll is not {IsHit:true,IsFake:false} || !u.State.CanAct)return;
+            if(!__instance.AttackRoll.IsHit || !u.State.CanAct)return;
             var second=Candidates(u).FirstOrDefault(x=>x!=__instance.Target);
             if(second!=null && Melee(u) is {} w)
                 Rulebook.Trigger(new RuleAttackWithWeapon(u,second,w,0){ExtraAttack=true});
@@ -221,13 +222,14 @@ internal static class IronHeartContent {
             WhiteRavenRules.Buff(u,_surge,u,2);
             return true;
         }
-        if(effects.Length==1) {Finish(effects[0]);return;}
-        if(effects.Length<2 || _surgeSelection==null)return;
+        if(effects.Length==0)return;
+        if(effects.Length==1 || _surgeSelection==null || !WhiteRaven.IsTb) {Finish(effects.OrderByDescending(e=>e.TimeLeft).First());return;}
         var valid=(Func<bool>)(()=>u.IsInCombat && u.State.CanAct && SurgeEffects(u).Length>0);
         var choices=effects.Select((effect,i)=>new ReactionPromptChoice("surge"+i,effect.Name,()=>Finish(effect),
             "剩余约 "+Math.Ceiling(effect.TimeLeft.TotalSeconds/6)+" 轮",
             ()=>valid() && SurgeEffects(u).Contains(effect))).ToArray();
-        _surgeSelection.TryPrompt(u,u.CharacterName,valid,_=>{},choices);
+        if(_surgeSelection.TryPrompt(u,u.CharacterName,valid,_=>{},choices)==null)
+            Finish(effects.OrderByDescending(e=>e.TimeLeft).First());
     }
 
     [HarmonyPatch(typeof(RuleCalculateAttackBonus),nameof(RuleCalculateAttackBonus.OnTrigger))]
@@ -243,7 +245,7 @@ internal static class IronHeartContent {
                 __instance.AddModifier(4,exposure,ModifierDescriptor.UntypedStackable);
             if(Rulebook.CurrentContext?.PreviousEvent is RuleAttackRoll roll &&
                 roll.RuleAttackWithWeapon is {} attack && Strikes.TryGetValue(attack,out var strike) && strike.Attack!=0 &&
-                WhiteRavenRules.Fact(u) is {} fact)
+                strike.Source is {} fact)
                 __instance.AddModifier(strike.Attack,fact,ModifierDescriptor.UntypedStackable);
         }
     }

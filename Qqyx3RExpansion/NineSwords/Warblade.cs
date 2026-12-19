@@ -24,7 +24,7 @@ internal static class Warblade {
     internal const string AptitudeGuid = "19ef173b549e46baaadd6a7e733ec497";
     internal const string ArdorGuid = "19ef173b549e46baaadd6a7e733ec499";
     internal const string StanceMasteryGuid = "19ef173b549e46baaadd6a7e733ec49d";
-    internal const string Description = "军道之剑以出色的武艺和对战机的洞察压制敌人。他们从钢魂、铁心、石龙、虎爪和白鸦流派中磨炼招式与步法。";
+    internal const string Description = "军道之剑以出色的武艺和对战机的洞察压制敌人。他们从钢魂、铁心、石龙、虎爪和白鸦流派中磨炼招式与步法；以收招接普通近战攻击或整备恢复自己的军道招式。";
     internal static BlueprintCharacterClass Class { get; private set; }
     internal static BlueprintFeature Aptitude { get; private set; }
     internal static BlueprintFeature Ardor { get; private set; }
@@ -34,11 +34,12 @@ internal static class Warblade {
     internal static int ClassLevel(UnitDescriptor unit) =>
         Class == null || unit == null ? 0 : unit.Progression.GetClassLevel(Class);
     internal static int CurrentInitiatorLevel(UnitDescriptor unit) =>
-        Class == null || unit == null ? 0 : InitiatorLevel.Calculate(unit.Progression, Class);
+        Class == null || unit == null ? 0 : MartialMythicInitiator.Calculate(unit, Class);
     internal static int MaxRank(UnitDescriptor unit) =>
         InitiatorLevelRules.HighestManeuverRank(CurrentInitiatorLevel(unit));
     internal static int ActiveStanceLimit(UnitDescriptor unit) =>
-        StanceMastery != null && unit?.HasFact(StanceMastery) == true ? 2 : 1;
+        1 + (StanceMastery != null && unit?.HasFact(StanceMastery) == true ? 1 : 0)
+          + (MartialMythicDualStance.Feature != null && unit?.HasFact(MartialMythicDualStance.Feature) == true ? 1 : 0);
 
     internal static void Configure() {
         var fighter = BlueprintTool.Get<BlueprintCharacterClass>(FighterGuid);
@@ -51,7 +52,7 @@ internal static class Warblade {
             .ToArray();
 
         var proficiency = FeatureConfigurator.New("QqyxWarbladeProficiencies", "19ef173b549e46baaadd6a7e733ec496")
-            .SetDisplayName(L("Proficiencies", "武器与护甲熟练"))
+            .SetIcon(NineSwordsArt.Badge("class.proficiency")).SetDisplayName(L("Proficiencies", "武器与护甲熟练"))
             .SetDescription(L("Proficiencies.Desc", "军道之剑熟练简单和军用近战武器、标枪及投斧，也熟练轻型和中型防具及普通盾牌，但不熟练重型防具或塔盾。"))
             .SetIsClassFeature(true)
             .AddComponent(new AddProficiencies { WeaponProficiencies = allowedWeapons })
@@ -72,16 +73,16 @@ internal static class Warblade {
         var skill = Feature("Skill", "19ef173b549e46baaadd6a7e733ec49b", "战斗技巧",
             "抵抗冲撞、卸除武器、闯越、击破护甲或绊摔时，你的战技防御获得等于智力加值的洞察加值。",
             WarbladeCombatMode.Skill);
-        var mastery = Feature("Mastery", "19ef173b549e46baaadd6a7e733ec49c", "战斗掌控",
+        var mastery = Feature("Mastery", "19ef173b549e46baaadd6a7e733ec49c", "战斗掌握",
             "进行近战借机攻击时，你的攻击掷骰和伤害掷骰获得等于智力加值的洞察加值。",
             WarbladeCombatMode.Mastery);
         StanceMastery = Feature("StanceMastery", StanceMasteryGuid, "步法掌控", "你可以同时使用两种不同的步法。");
 
         var progression = ProgressionConfigurator.New("QqyxWarbladeProgression", "19ef173b549e46baaadd6a7e733ec49e")
-            .SetClasses(ClassGuid)
+            .SetClasses(ClassGuid).SetIcon(NineSwordsArt.Badge("career.warblade"))
             .SetDisplayName(L("Name", "军道之剑")).SetDescription(L("Description", Description))
             .SetIsClassFeature(true).SetRanks(1)
-            .AddToLevelEntry(1, proficiency, clarity, Aptitude)
+            .AddToLevelEntry(1, proficiency, clarity, Aptitude, MartialCareerRecovery.Configure(MartialTrack.Warblade))
             .AddToLevelEntry(2, FeatureRefs.BarbarianUncannyDodge.ToString())
             .AddToLevelEntry(3, Ardor)
             .AddToLevelEntry(5, BonusFeats)
@@ -96,6 +97,7 @@ internal static class Warblade {
             .Configure();
 
         Class = CharacterClassConfigurator.New("QqyxWarblade", ClassGuid)
+            .SetIcon(NineSwordsArt.Badge("career.warblade"))
             .SetLocalizedName(L("Name", "军道之剑"))
             .SetLocalizedDescription(L("Description", Description))
             .SetLocalizedDescriptionShort(L("ShortDescription", "精通近战武艺，以过人的判断捕捉战机。"))
@@ -133,7 +135,7 @@ internal static class Warblade {
     private static BlueprintFeature Feature(string key, string guid, string name, string text,
         WarbladeCombatMode? mode = null) {
         var f = FeatureConfigurator.New("QqyxWarblade" + key, guid)
-            .SetDisplayName(L(key, name)).SetDescription(L(key + ".Desc", text)).SetIsClassFeature(true);
+            .SetIcon(NineSwordsArt.Badge("class."+key.ToLowerInvariant())).SetDisplayName(L(key, name)).SetDescription(L(key + ".Desc", text)).SetIsClassFeature(true);
         if (mode.HasValue) f.AddComponent(new WarbladeCombatBonuses { Mode = mode.Value });
         return f.Configure();
     }

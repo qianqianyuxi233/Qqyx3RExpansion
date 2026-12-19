@@ -116,6 +116,7 @@ internal static class Snowsong {
                     new AddEffectFastHealing {
                         name = "$Snowsong$FastHealing",
                         Heal = 1,
+                        Bonus = 0,
                     },
                     // ⑤ 寒冷抗力 15（照原版 ResistColdBuff 的写法）
                     new AddDamageResistanceEnergy {

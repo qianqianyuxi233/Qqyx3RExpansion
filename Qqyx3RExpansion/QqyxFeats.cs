@@ -99,9 +99,8 @@ internal static class QqyxFeats {
 
         return FeatureConfigurator.New("ShadowBlade", ShadowBladeGuid).SkipAddToSelections()
             .SetDisplayName(LocalizationTool.CreateString("ShadowBlade.Name", "影之刃"))
-            .SetDescription(LocalizationTool.CreateString("ShadowBlade.Description",
-                "当你手持娴熟武器、并以「武器娴熟」的方式攻击时，"
-                + "你可以把敏捷调整值作为加值加到伤害检定上。"))
+            .SetDescription(LocalizationTool.CreateString("ShadowBlade.Description.ShadowHand",
+                "处于影手步法时，你以影手流偏好近战武器攻击的伤害额外加上敏捷调整值。"))
             .SetIcon(shadowIcon)
             .AddComponent(new ShadowBladeDamage {
                 name = "$ShadowBlade$Damage",
@@ -321,6 +320,7 @@ internal static class QqyxFeats {
                     new AddEffectFastHealing {
                         name = "$Greenbound$FastHealing",
                         Heal = 3,
+                        Bonus = 0,
                     },
                 }.ToArray();
             })

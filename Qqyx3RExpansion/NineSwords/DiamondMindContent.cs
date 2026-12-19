@@ -42,9 +42,9 @@ internal static class DiamondMindContent {
 
     internal static void Configure() {
         clarityTarget = AbilityConfigurator.New("QqyxDiamondMindClarityTarget", "e58a40f6af7a4ed8ac039402c4d101a1")
-            .SetDisplayName(WhiteRaven.L("dmClaritySelect", "明净体：选定目标"))
+            .SetIcon(NineSwordsArt.Get("clarityTarget")).SetDisplayName(WhiteRaven.L("dmClaritySelect", "明净体：选定目标"))
             .SetDescription(WhiteRaven.L("dmClaritySelectDesc", "自由动作。每轮一次，选择一个敌人，作为明净体的专注目标。"))
-            .SetType(AbilityType.Extraordinary).SetActionType(UnitCommand.CommandType.Free)
+            .SetType(AbilityType.Extraordinary).OnConfigure(bp=>bp.SpellResistance=false).SetActionType(UnitCommand.CommandType.Free)
             .SetRange(AbilityRange.Custom).SetCustomRange(120.Feet()).SetCanTargetEnemies(true)
             .AddComponent(new DiamondClarityRestriction())
             .AddComponent(new AbilityEffectRunAction { Actions = new ActionList { Actions = new GameAction[] { new DiamondClaritySelect() } } })
@@ -120,10 +120,10 @@ internal static class DiamondMindContent {
         u.Position = destination.Point;
     }
 
-    private static int FocusBonus(UnitEntityData u) => Warblade.CurrentInitiatorLevel(u.Descriptor) + u.Stats.Constitution.Bonus;
-    private static int Focus(UnitEntityData u) => Rulebook.Trigger(new RuleRollD20(u)).Result + FocusBonus(u);
+    private static int FocusBonus(UnitEntityData u,MartialTrack source) => MartialSourceDispatch.Initiator(u,source) + u.Stats.Constitution.Bonus + MartialStyleFeats.DiamondFocus(u);
+    private static int Focus(UnitEntityData u,MartialTrack source,MechanicsContext c) => Rulebook.Trigger(new RuleRollD20(u)).Result + (MartialGear.IsGear(c)?MartialGear.Initiator(u,c)+u.Stats.Constitution.Bonus+MartialStyleFeats.DiamondFocus(u):FocusBonus(u,source));
     private sealed class AttackTag {
-        public int Multiplier, FlatMultiplier, ExtraDice;
+        public int Multiplier, FlatMultiplier, ExtraDice; public MartialTrack Source; public MechanicsContext Context;
     }
     private static readonly ConditionalWeakTable<RuleAttackWithWeapon,AttackTag> Attacks = new();
     private static void ResolveAttack(string key, UnitEntityData u, UnitEntityData t, MechanicsContext ctx) {
@@ -131,20 +131,20 @@ internal static class DiamondMindContent {
         if (t?.IsInGame != true || t.State.IsDead || u == null || !u.IsEnemy(t) || w?.Blueprint.IsMelee != true) return;
         if (key == "dmAvalanche") {
             for (int i = 0; i < 100 && t.IsInGame && !t.State.IsDead && t.HPLeft >= 0; ++i) {
-                var hit = Rulebook.Trigger(new RuleAttackWithWeapon(u,t,w,-4*i));
+                var hit = Rulebook.Trigger(new RuleAttackWithWeapon(u,t,w,4*i));
                 if (hit.AttackRoll?.IsHit != true) break;
             }
             return;
         }
 
         int penalty = 0;
-        var tag = new AttackTag { Multiplier = 1 };
+        var tag = new AttackTag { Multiplier = 1, Context=ctx, Source = (MartialTrack)(ctx?.SourceAbility?.GetComponent<WhiteRavenRestriction>()?.SourceTrack ?? (int)MartialTrack.Warblade) };
         bool nightmare = key is "dmSapphire" or "dmRuby" or "dmDiamondBlade";
         bool focused = false;
         if (nightmare) {
             int dc = Rulebook.Trigger(new RuleCalculateAC(u,t,AttackType.Melee)).Result;
-            focused = Focus(u) >= dc;
-            if (!focused) penalty = -2;
+            focused = Focus(u,tag.Source,ctx) >= dc;
+            if (!focused) penalty = 2; // Native attackBonusPenalty is subtracted from BAB.
             else if (key == "dmSapphire") tag.ExtraDice = 1;
             else tag.Multiplier = key == "dmRuby" ? 2 : 4;
         }
@@ -160,7 +160,7 @@ internal static class DiamondMindContent {
         var result = Rulebook.Trigger(a);
         if (result.AttackRoll?.IsHit != true || t.State.IsDead) return;
         if (key is "dmMindStrike" or "dmDisrupt") {
-            var save = new RuleSavingThrow(t, SavingThrowType.Will, (key=="dmMindStrike"?14:15)+u.Stats.Strength.Bonus);
+            var save = new RuleSavingThrow(t, SavingThrowType.Will, (key=="dmMindStrike"?14:15)+u.Stats.Strength.Bonus + MartialStyleFeats.ManeuverSaveBonus(u));
             if (ctx != null) ctx.TriggerRule(save); else Rulebook.Trigger(save);
             if (save.IsPassed) return;
             if (key=="dmMindStrike") {
@@ -176,7 +176,7 @@ internal static class DiamondMindContent {
             if ((__instance.ParentRule?.AttackRoll?.RuleAttackWithWeapon ?? __instance.ParentRule?.Reason?.Rule as RuleAttackWithWeapon) is not { } atk || !Attacks.TryGetValue(atk,out var tag) ||
                 __instance.DamageBundle?.WeaponDamage is not BaseDamage original) return;
             if (tag.FlatMultiplier > 0) {
-                var replacement = original.CreateTypeDescription().CreateDamage(new DiceFormula(0,DiceType.D6),Math.Max(0, Focus(atk.Initiator) * tag.FlatMultiplier));
+                var replacement = original.CreateTypeDescription().CreateDamage(new DiceFormula(0,DiceType.D6),Math.Max(0, Focus(atk.Initiator,tag.Source,tag.Context) * tag.FlatMultiplier));
                 replacement.IgnoreModifiers = true;
                 __instance.Remove(_=>true);
                 __instance.ParentRule.DisablePrecisionDamage = true;
@@ -198,13 +198,13 @@ internal static class DiamondMindContent {
     private static class Defense {
         private static void Prefix(RuleCalculateAC __instance) {
             var u=__instance.Target;
-            if (u != null && Active(u,"dmClarity") && __instance.Initiator?.IsEnemy(u)==true &&
-                WhiteRavenRules.Fact(u) is { } source) {
+            if (u != null && __instance.Initiator?.IsEnemy(u)==true && WhiteRaven.Find("dmClarity")?.Buff is {} clarity &&
+                u.Buffs.GetBuff(clarity) is {Active:true, IsSuppressed:false} source) {
                 bool marked = u.Get<DiamondMindDefense>()?.ClarityTarget == __instance.Initiator.UniqueId;
                 __instance.AddModifier(marked?2:-2,source,marked?ModifierDescriptor.Insight:ModifierDescriptor.UntypedStackable);
             }
-            if (Active(u,"dmPearl") && u.Get<DiamondMindDefense>() is { } pearl && pearl.PearlBonus>0 &&
-                WhiteRavenRules.Fact(u) is { } pearlFact)
+            if (u?.Get<DiamondMindDefense>() is { } pearl && pearl.PearlBonus>0 && WhiteRaven.Find("dmPearl")?.Buff is {} pearlBp &&
+                u.Buffs.GetBuff(pearlBp) is {Active:true, IsSuppressed:false} pearlFact)
                 __instance.AddModifier(pearl.PearlBonus,pearlFact,ModifierDescriptor.Dodge);
         }
     }
@@ -214,7 +214,7 @@ internal static class DiamondMindContent {
         private static void Postfix(RuleAttackRoll __instance) {
             var u = __instance.Target;
             if (__instance.IsFake || __instance.IsHit || __instance.Weapon?.Blueprint.IsMelee != true ||
-                __instance.Roll + __instance.AttackBonus >= __instance.TargetAC && __instance.Roll != 1 ||
+                __instance.Roll >= __instance.TargetAC && __instance.D20.Result != 1 ||
                 __instance.Initiator?.IsEnemy(u) != true || !Active(u,"dmPearl")) return;
             u.Ensure<DiamondMindDefense>().AddPearl();
         }
@@ -228,17 +228,17 @@ internal static class DiamondMindContent {
         [HarmonyPriority(Priority.High)]
         private static void Prefix(RuleSavingThrow __instance) {
             var u=__instance.Initiator;
-            if (u?.State.CanAct != true || !u.IsInCombat || __instance.AutoPass || Saves.TryGetValue(__instance,out _)) return;
+            if (u?.State.CanAct != true || !u.IsInCombat || __instance.AutoPass || __instance.D20?.IsFake==true || Saves.TryGetValue(__instance,out _)) return;
             var key=__instance.Type switch {
                 SavingThrowType.Will=>"dmPerfectMind",
                 SavingThrowType.Reflex=>"dmBeforeThought",
                 SavingThrowType.Fortitude=>"dmMindOverBody",
                 _=>null,
             };
-            if (key==null || WhiteRavenRules.Has(u,WhiteRaven.RecoveryLock) || !WhiteRaven.Legal(u,key) || u.Get<WhiteRavenPart>() is not { } p || !p.Enabled(key) ||
-                !p.CanUse(WhiteRaven.Find(key)) || !NineSwordsImmediate.Commit(u) || !p.Spend(WhiteRaven.Find(key))) return;
-            Saves.Add(__instance,new SavingTag { Bonus=FocusBonus(u) });
-            WhiteRavenRules.MarkUse(u);
+            if (key==null || ! (u.Get<WhiteRavenPart>() is { } p) || !p.TryArmedSource(key,out var source) || !WhiteRaven.Legal(u,source) ||
+                !p.Commit(source, () => NineSwordsImmediate.Commit(u))) return;
+            Saves.Add(__instance,new SavingTag { Bonus=FocusBonus(u,source.Track) });
+            WhiteRavenRules.MarkUse(u,source.Track);
         }
     }
     [HarmonyPatch(typeof(RuleSavingThrow),"get_IsPassed")]
