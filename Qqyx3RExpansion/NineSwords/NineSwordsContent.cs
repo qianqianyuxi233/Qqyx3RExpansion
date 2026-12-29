@@ -73,7 +73,9 @@ internal static class NineSwordsContent {
             if(nativeCharge) a.AddComponent(new WhiteRavenChargeDelivery { SourceTrack=(int)track, Key=key });
             else a.AddComponent(new AbilityEffectRunAction { Actions=new ActionList { Actions=new GameAction[] {
                     new WhiteRavenEffect { SourceTrack=(int)track, Key=key } } } });
-            return a.Configure();
+            var bp=a.Configure();
+            MartialAnimations.Register(bp,m);
+            return bp;
             }
             if(m.Flow=="devoted")m.SourceAbilities[MartialTrack.Crusader]=Build(MartialTrack.Crusader);
             else if(m.Flow is "desert" or "shadow" or "sun")m.SourceAbilities[MartialTrack.Swordsage]=Build(MartialTrack.Swordsage);

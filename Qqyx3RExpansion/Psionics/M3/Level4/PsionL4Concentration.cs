@@ -68,7 +68,7 @@ public sealed class PsionL4Concentration : UnitPart, ITurnBasedUnitTurnEndedHand
         internal Buff Find() => Unit.Value?.Buffs.Enumerable.FirstOrDefault(b => b.UniqueId == Id);
     }
     [JsonProperty] private List<Link> links = new();
-    [JsonProperty] private bool heat, paid;
+    [JsonProperty] private bool heat, paid, bolstered;
     [JsonProperty] private string area, sourceBlueprint;
     [JsonProperty] private int round, maximum;
     [JsonProperty] private TimeSpan due, stopAt;
@@ -95,6 +95,7 @@ public sealed class PsionL4Concentration : UnitPart, ITurnBasedUnitTurnEndedHand
             area = PsionL2BrainLock.Area;
             sourceBlueprint = cast.Ability.Blueprint.AssetGuid.ToString();
             heat = isHeat;
+            bolstered = isHeat && PsionM4Bolster.Enabled(cast);
             round = 1; maximum = rounds; paid = true;
             due = Now + OneRound;
             stopAt = heat ? Now + TimeSpan.FromSeconds(rounds * 6) : TimeSpan.MaxValue;
@@ -117,7 +118,7 @@ public sealed class PsionL4Concentration : UnitPart, ITurnBasedUnitTurnEndedHand
             var buff = link.Find(); var recipient = link.Unit.Value;
             if (buff == null || buff.IsSuppressed || recipient?.State.IsDead != false) continue;
             var dice = round switch { 1 => DiceFormula.Zero, 2 => new DiceFormula(1, DiceType.D4), _ => new DiceFormula(1, DiceType.D6) };
-            var damage = new EnergyDamage(dice, round == 1 ? 1 : 0, DamageEnergyType.Fire);
+            var damage = new EnergyDamage(dice, (round == 1 ? 1 : 0) + PsionM4Bolster.Flat(buff.Context,bolstered,dice.Rolls), DamageEnergyType.Fire);
             buff.Context.TriggerRule(new RuleDealDamage(Owner, recipient, damage) { SourceAbility = buff.Context.SourceAbility });
         }
     }

@@ -72,7 +72,7 @@ internal static class PsionL1Control {
 
 public sealed class PsionControlObjectTarget : BlueprintComponent, IAbilityTargetRestriction {
     public bool IsTargetRestrictionPassed(UnitEntityData caster, TargetWrapper target) =>
-        PsionL1Control.ValidTarget(caster, target?.Unit, PsionClass.ManifestingLevel(caster));
+        PsionL1Control.ValidTarget(caster, target?.Unit, Psiotheurgist.PowerML(caster,PsionL1Control.PowerId));
 
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster, TargetWrapper target) => PsionClass.Text(
         "Select a living enemy in range.", "请选择射程内存活的敌人。");

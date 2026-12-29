@@ -85,7 +85,7 @@ internal static class CrusaderResolve {
     }
     private static bool IsNativeTurn(UnitEntityData unit) =>
         WhiteRaven.IsTb && Game.Instance?.TurnBasedCombatController?.CurrentTurn is { } turn &&
-        unit != null && (turn.Rider == unit || turn.Mount == unit) && !Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(turn);
+        unit != null && (turn.Rider == unit || turn.Mount == unit) && Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(turn);
     internal static bool IsOwnTurn(UnitEntityData unit) => IsNativeTurn(unit) &&
         Game.Instance.TurnBasedCombatController.CurrentTurn is { } turn && (turn.IsActing || turn.CanEndTurn());
     internal static void EndTurn(UnitEntityData unit, long round) {

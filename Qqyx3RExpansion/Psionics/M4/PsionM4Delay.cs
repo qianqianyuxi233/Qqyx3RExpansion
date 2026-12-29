@@ -91,7 +91,7 @@ internal static class PsionM4Delay {
         "dimensional-anchor-psionic", "grease-psionic", "energy-wall", "astral-construct", PsionL10.Iron,
     };
 
-    internal static bool Supports(string id) => id != null && Extendable.Contains(id);
+    internal static bool Supports(string id) => id != null && (Extendable.Contains(id) || PsionAzataMythicBook.IsExclusive(id));
 
     private static bool IsExtended(MechanicsContext context) =>
         context is AbilityExecutionContext cast &&
@@ -199,7 +199,7 @@ internal static class PsionM4Delay {
 [JsonObject(MemberSerialization.OptIn)]
 internal sealed class DelayTicket {
     [JsonProperty] public string Area, AnchorId, Blueprint, PowerId, SourceId, EffectKey;
-    [JsonProperty] public bool Personal, AllowsResistance, Dispellable, Empowered, DisableLog, Maximized, Quickened, Twinned;
+    [JsonProperty] public bool Personal, AllowsResistance, Dispellable, Empowered, DisableLog, Maximized, Quickened, Twinned, Bolstered;
     [JsonProperty] public int Left, RequestedRounds, Cost, BaseCost, DC, PowerLevel, Menu, Overchannel, LinkShards;
     [JsonProperty] public int ML, SML, ActualClass, INT, BasePoints, MaxPower, DamageDice, Targets, Duration, DiffBonus;
     [JsonProperty] public Vector3 Point, Direction;
@@ -216,7 +216,7 @@ internal sealed class DelayTicket {
         var def=new PsionicPowerDefinition(PowerId,BaseCost,AllowsResistance,Dispellable,
             (int extra,out PsionicEffect m)=> {m=effect;return extra==Cost-BaseCost;});
         return new ManifestPlan(source,def,PowerLevel,Cost,DC,effect,Menu,Overchannel,Empowered,false,LinkShards,
-            Maximized:Maximized,Quickened:Quickened,Twinned:Twinned);
+            Maximized:Maximized,Quickened:Quickened,Twinned:Twinned,Bolstered:Bolstered);
     }
 
     internal void SetNative(AbilityExecutionContext ctx) {

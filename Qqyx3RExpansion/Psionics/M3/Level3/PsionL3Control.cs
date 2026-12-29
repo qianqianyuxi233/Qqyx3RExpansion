@@ -277,7 +277,7 @@ public sealed class PsionL3TouchsightApply : ContextAction {
         var buff = unit.Buffs.AddBuff(PsionL3Control.SightBuff, Context, TimeSpan.FromMinutes(plan.Source.ManifesterLevel));
         if (buff != null) {
             buff.IsFromSpell = true;
-            buff.GetComponent<PsionL3TouchsightMemory>()?.SetExtra(plan.Cost - plan.Power.BaseCost);
+            buff.CallComponents<PsionL3TouchsightMemory>(state => state.SetExtra(plan.Cost - plan.Power.BaseCost));
         }
     }
 }
@@ -303,7 +303,8 @@ internal static class PsionL3TouchsightConcealment {
     internal static bool CanSense(UnitEntityData initiator, UnitEntityData target) {
         if (initiator?.View == null || target?.View == null || PsionL3Control.SightBuff == null
             || initiator.Buffs.GetBuff(PsionL3Control.SightBuff) is not { IsSuppressed: false } buff) return false;
-        int extra = Math.Max(0, buff.GetComponent<PsionL3TouchsightMemory>()?.Extra ?? 0);
+        int extra = 0;
+        buff.CallComponents<PsionL3TouchsightMemory>(state => extra = Math.Max(0, state.Extra));
         return initiator.DistanceTo(target) - initiator.View.Corpulence - target.View.Corpulence
             <= (60 + 10 * (extra / 2)).Feet().Meters && initiator.HasLOS(target);
     }

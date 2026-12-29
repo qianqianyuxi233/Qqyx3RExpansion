@@ -199,8 +199,9 @@ internal static class SettingSunContent {
     }
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class Prepare {
-        static void Postfix(TurnController __instance) {
-            if(Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance))return;
+        static void Postfix(TurnController __instance,bool __runOriginal) {
+            if(!__runOriginal)return;
+            if(!Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance))return;
             var u=__instance.Rider;
             WhiteRavenRules.Remove(u,exposed);
             WhiteRavenRules.Remove(u,hydraActive);

@@ -97,7 +97,9 @@ internal static class MartialGear {
                 if(stock.GetComponent<WhiteRavenChargeDelivery>() is {} charge)
                     child.AddComponent(new WhiteRavenChargeDelivery{Key=charge.Key,SourceTrack=charge.SourceTrack,GearItemId=itemId});
                 else child.AddComponent(new AbilityEffectRunAction{Actions=new ActionList{Actions=new GameAction[]{new MartialGearActivate{ItemId=itemId,Move=move.Key}}}});
-                variants.Add(child.Configure().ToReference<BlueprintAbilityReference>());
+                var bp=child.Configure();
+                MartialAnimations.Register(bp,move);
+                variants.Add(bp.ToReference<BlueprintAbilityReference>());
             }
             if(variants.Count==0)throw new InvalidOperationException("No novice gear maneuvers for "+g.Key);
             AbilityConfigurator.New("QqyxMartialGear."+g.Key+".Use",abilityId)

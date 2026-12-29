@@ -37,9 +37,13 @@ internal static class PsionAzataMerge {
             ?? throw new InvalidOperationException("The native Azata mythic class was not found.");
         accept = FeatureConfigurator.New("QqyxPsion.AzataMerge.Accept", MergeId)
             .SetDisplayName(PsionClass.L("M5.Azata.Merge.Name", "Merge Azata and Psion Progression", "合并灵使与心灵术士进度"))
-            .SetDescription(PsionClass.L("M5.Azata.Merge.Desc",
-                "Add your mythic rank to your effective manifester level.",
-                "将神话阶层加到有效显能者等级。"))
+            .SetDescription(Main.ExpandedPsionicsEnabled
+                ? PsionClass.L("M5.Azata.Merge.Desc.v3",
+                    "Add your mythic rank to your Psion progression. At power ranks 4 through 9, automatically learn one exclusive Azata power per rank, without spending known-power selections.",
+                    "将神话阶层加到心灵术士的进度等级。开启四至九环异能时，每环自动习得一项灵使合书专属神话异能，不占学习名额。")
+                : PsionClass.L("M5.Azata.Merge.Desc.Basic",
+                    "Add your mythic rank to your Psion progression.",
+                    "将神话阶层加到心灵术士的进度等级。"))
             .SetIsClassFeature().Configure();
         decline = FeatureConfigurator.New("QqyxPsion.AzataMerge.Decline", DeclineId)
             .SetDisplayName(PsionClass.L("M5.Azata.Decline.Name", "Keep the Progressions Separate", "保持进度独立"))

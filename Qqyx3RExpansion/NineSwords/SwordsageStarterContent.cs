@@ -77,8 +77,9 @@ internal static class SwordsageStarterContent {
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.End))]
     private static class EndBoost {
         static void Prefix(TurnController __instance,out UnitEntityData __state) =>
-            __state=WhiteRaven.IsTb && !Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance)?__instance.Rider:null;
-        static void Postfix(UnitEntityData __state) {
+            __state=WhiteRaven.IsTb && Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance)?__instance.Rider:null;
+        static void Postfix(UnitEntityData __state,bool __runOriginal) {
+            if(!__runOriginal)return;
             WhiteRavenRules.Remove(__state,burning);
             WhiteRavenRules.Remove(__state,wind);
         }

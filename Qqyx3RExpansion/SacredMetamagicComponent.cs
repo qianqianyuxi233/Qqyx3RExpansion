@@ -29,6 +29,10 @@ namespace Qqyx3RExpansion;
 public class SacredMetamagicOnNextSpell : MetamagicOnNextSpell,
     IInitiatorRulebookHandler<RuleCalculateAbilityParams> {
 
+    internal static bool CanInfuse(Kingmaker.Blueprints.Classes.Spells.BlueprintSpellbook book,BlueprintAbility spell,Metamagic feat) =>
+        book!=null && spell!=null && !book.IsArcane && !book.IsAlchemist &&
+        (spell.AvailableMetamagic & feat)==feat;
+
     public new void OnEventAboutToTrigger(RuleCalculateAbilityParams evt) {
         if (evt.Spell == null || evt.Spellbook == null || evt.Spell.Type != AbilityType.Spell
             || !CheckSpellLevel(evt.AbilityData)) {
@@ -38,7 +42,7 @@ public class SacredMetamagicOnNextSpell : MetamagicOnNextSpell,
 
         // ★ 神圣超魔只灌注给神术；奥术法术书（法师 / 术士 / 巫妖…）不生效
         var spellbook = evt.Spellbook.Blueprint;
-        if (spellbook != null && spellbook.IsArcane) {
+        if (!CanInfuse(spellbook,evt.Spell,Metamagic)) {
             base.Data.Spell = null;
             return;
         }

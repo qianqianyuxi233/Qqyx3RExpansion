@@ -16,7 +16,7 @@ internal static class PsionL10LegendaryDispel {
     internal const string Id="legendary-dispel-psionics";
     private const string Prefix="34a8c489fa5645d39fc924e2276d";
     internal const string Blueprint=Prefix+"1004", TargetGuid=Prefix+"1041",
-        AreaGuid=Prefix+"1042", CounterGuid=Prefix+"1043";
+        AreaGuid=Prefix+"1042", CounterGuid=Prefix+"1043", FreeCounterGuid=Prefix+"1044";
     internal const int UnlimitedNativeCasterLevel=int.MaxValue;
     internal const string NameEn="Legendary Dispel Psionics", NameZh="传奇解除灵能";
     private const string En="Psychokinesis. At medium range, attempt to dispel every eligible spell or power on one creature or across a 20-foot radius as a standard action. When an enemy within range begins casting, you may use this power as an immediate action to try to counter it. The check is d20 + your full ML + 2 per extra PP, against 11 + the effect's caster level. Neither the ML contribution nor the augmentation bonus is capped. The total cost is still limited by your normal per-manifestation PP budget.";
@@ -25,7 +25,8 @@ internal static class PsionL10LegendaryDispel {
     internal static bool AcceptsExtra(int extra)=>extra>=0;
     internal static int CheckBonus(int ml,int extra)=>ml+2*extra;
     internal static int RangeFeet(int ml)=>100+10*ml;
-    internal static bool IsCounter(AbilityData a)=>a?.Blueprint?.AssetGuid.ToString()==CounterGuid;
+    internal static bool IsCounter(AbilityData a)=>a?.Blueprint?.AssetGuid.ToString() is CounterGuid or FreeCounterGuid;
+    internal static bool IsFreeCounter(AbilityData a)=>a?.Blueprint?.AssetGuid.ToString()==FreeCounterGuid;
 
     internal static void Configure() {
         PsionicAbilityAdapter.RegisterPower(new PsionicPowerDefinition(Id,PsionL10.BaseCost,false,false,
@@ -37,7 +38,7 @@ internal static class PsionL10LegendaryDispel {
             ?? PsionPowers.RequireIcon("icon_dispel_psionics.png");
         var parent=Ref(Blueprint);
         Ability("",Blueprint,NameEn,NameZh).AddComponent(new AbilityVariants {
-            m_Variants=new[]{Ref(TargetGuid),Ref(AreaGuid),Ref(CounterGuid)},
+            m_Variants=Main.ExpandedPsionicsEnabled ? new[]{Ref(TargetGuid),Ref(AreaGuid),Ref(CounterGuid),Ref(FreeCounterGuid)} : new[]{Ref(TargetGuid),Ref(AreaGuid),Ref(CounterGuid)},
         }).Configure();
         Ability(".Target",TargetGuid,NameEn+": Target",NameZh+"：目标")
             .SetCanTargetSelf(true).SetCanTargetFriends(true).SetCanTargetEnemies(true)
@@ -52,6 +53,7 @@ internal static class PsionL10LegendaryDispel {
             .OnConfigure(bp=>bp.m_Parent=parent)
             .AddComponent(new QqyxCounterspellOnly())
             .AddComponent(new QqyxIndependentCounterTrigger())
+            .AddComponent(new LegendaryCounterVariantGate())
             .AddComponent(new ReactionAbilityProfile {
                 FixedTriggers=true,SupportedTriggers=ReactionTrigger.EnemySpell,
                 Budget=ReactionActionBudget.Invoke,UsesSwiftDebt=true,
@@ -59,9 +61,23 @@ internal static class PsionL10LegendaryDispel {
                     "范围内敌人即将施法。"),
             }).Configure();
 
+        // Stable blueprint exists even when the house rule is OFF, so an old ON save
+        // can deserialize references safely. Only the ON parent exposes this variant.
+        Ability(".FreeCounter",FreeCounterGuid,NameEn+": Free counter (once/round)",NameZh+"：免费反制（每轮一次）",UnitCommand.CommandType.Free)
+            .SetCanTargetEnemies(true).OnConfigure(bp=>bp.m_Parent=parent)
+            .AddComponent(new QqyxCounterspellOnly())
+            .AddComponent(new QqyxIndependentCounterTrigger())
+            .AddComponent(new LegendaryCounterVariantGate { Free=true })
+            .AddComponent(new ReactionAbilityProfile {
+                FixedTriggers=true,SupportedTriggers=ReactionTrigger.EnemySpell,
+                Budget=ReactionActionBudget.Invoke,UsesSwiftDebt=false,
+                FixedTriggerText=PsionClass.L("LegendaryDispel.FreeTrigger","First paid counter this natural combat round.","本自然战斗轮首次实际付费反制。"),
+            }).Configure();
         AbilityConfigurator Ability(string key,string guid,string nameEn,string nameZh,
             UnitCommand.CommandType action=UnitCommand.CommandType.Standard)=>
-            PsionL4Attack.Ability(Id+key,guid,nameEn,nameZh,En,Zh,icon,AbilityRange.Medium,false,action)
+            PsionL4Attack.Ability(Id+key,guid,nameEn,nameZh,
+                Main.ExpandedPsionicsEnabled?En+" Once per natural combat round, the first paid counter attempt is a free action with no immediate-action debt; further attempts follow the normal immediate-action rules.":En,
+                Main.ExpandedPsionicsEnabled?Zh+" 每自然战斗轮首次实际付费反制可使用自由动作，不占用下轮迅捷动作；之后仍按直觉动作规则反制。":Zh,NewResourceArt.For(guid,icon),AbilityRange.Medium,false,action)
                 .AddComponent(PsionL4Attack.Mark(Id));
     }
 
@@ -74,3 +90,4 @@ internal static class PsionL10LegendaryDispel {
     }
 }
 #endif
+

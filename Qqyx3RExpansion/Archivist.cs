@@ -30,7 +30,7 @@ namespace Qqyx3RExpansion;
 ///   豁免：强韧高、反射低、意志高
 ///   本职技能：知识（神秘、世界、宗教、自然）、察觉、沟通
 ///   熟练：所有简易武器、轻甲、中甲（**不熟练盾牌**）
-///   施法：**神术**、**智力**施法属性、**准备式（记忆）**、法术来自牧师法术列表、
+///   施法：**神术**、**智力**施法属性、**准备式（记忆）**、可从可用的公共神术职业法表中学习、
 ///         可抄录卷轴（对应「祈祷书 / Prayerbook」与「抄写卷轴」设定）
 ///
 /// 每日法术位表是本职业自建的（与牧师表不同：卷宗学者 1 级就有 0 环 3 / 1 环 2）。
@@ -38,9 +38,6 @@ namespace Qqyx3RExpansion;
 internal static class Archivist {
 
     // ---------- 原版引用 ----------
-
-    /// <summary>Classes/Cleric/ClericSpellList —— 卷宗学者用法术来自牧师法术列表</summary>
-    private const string ClericSpellListGuid = "8443ce803d2d31347897a3d85cc32f53";
 
     /// <summary>Classes/Cleric/ClericClass —— 借用它的外观实体与 UI 配色（原版职业都有这些字段）</summary>
     private const string ClericClassGuid = "67819271767a9dd4fbfd4ae700befea0";
@@ -69,34 +66,15 @@ internal static class Archivist {
 
     /// <summary>
     /// 本 mod 新建的「卷宗表」——所有神术职业法术表的并集。
-    /// 用它当卷宗学者的法术表，有三个好处：
-    ///   1. 升级时「可学」范围直接覆盖全部神术；
-    ///   2. CopyScroll 的 `SpellList.Contains(spell)` 会通过，所以**任何神术卷轴都能抄**；
-    ///   3. 不必动 Harmony。
+    /// 以固定身份提供升级候选与抄卷资格；已学及准备栏仍由角色自己的祈祷书管理。
     /// </summary>
-    private const string SpellListGuid = "ae17c73ac91d413a84cb8f98b336bb44";
-
-    /// <summary>
-    /// 「卷宗表」的来源：所有神术职业的法术表。
-    /// 合并时同一法术取**最低环**（例如治疗轻伤在牧师表是 1 环、游侠表是 2 环 → 收在 1 环）。
-    /// 神话道途法术表（天使/御衡者/阿兹拉塔/恶魔）与领域法术表暂不纳入。
-    /// </summary>
-    private static readonly string[] DivineSpellListGuids = {
-        ClericSpellListGuid,                  // ClericSpellList（牧师 / 先知）
-        "bad8638d40639d04fa2f80a1cac67d6b",  // DruidSpellList（德鲁伊）
-        "c0c40e42f07ff104fa85492da464ac69",  // ShamanSpelllist（萨满）
-        "57c894665b7895c499b3dce058c284b3",  // InquisitorSpellList（审判者）
-        "c5a1b8df32914d74c9b44052ba3e686a",  // WarpriestSpellList（战斗祭司）
-        "d090b791bfe381740b98ed4ff909b1cf",  // HunterSpellList（猎人）
-        "9f5be2f7ea64fe04eb40878347b147bc",  // PaladinSpellList（圣武士）
-        "29f3c338532390546bc5347826a655c4",  // RangerSpellList（游侠）
-    };
+    internal const string SpellListGuid = "ae17c73ac91d413a84cb8f98b336bb44";
 
     /// <summary>
     /// 领域法术表（37 张，含子域）。是否并入「卷宗表」由 UMM 选项
     /// <see cref="Settings.AllowDomainSpells"/> 控制，默认开启。
     /// </summary>
-    private static readonly string[] DomainSpellListGuids = {
+    internal static readonly string[] DomainSpellListGuids = {
         "9678d121f669f864d9da5dabf1ca1ce0",  // Air
         "d0ccda70fddc0e346a227068502771c1",  // Animal
         "5ef652f325d21414d8565fcfb19d8177",  // Artifice
@@ -141,7 +119,7 @@ internal static class Archivist {
     /// 奥术系道途（巫妖 / 诡术师 / 金龙）**不在**这里。
     /// 由 UMM 选项 <see cref="Settings.AllowMythicDivineSpells"/> 控制，默认关闭。
     /// </summary>
-    private static readonly string[] MythicDivineSpellListGuids = {
+    internal static readonly string[] MythicDivineSpellListGuids = {
         "c074062863fbc1e4bab02f9e6e4eb78d",  // AngelClericSpelllist（天使 主表）
         "deaffb4218ccf2f419ffd6e41603131a",  // AngelMythicSpelllist（天使 神话）
         "24b0c796f723a144e9891b6c4794c595",  // AeonSpellList（御衡者 主表）
@@ -155,7 +133,7 @@ internal static class Archivist {
     private const string ClassName = "卷宗学者";
     private const string ClassDescription =
         "卷宗学者是追寻禁忌知识的学者：他不靠信仰，而是像法师研究魔法那样研读、抄录神术。"
-        + "他以智力施展神术，法术主要来自牧师法术列表，并把它们记录在自己的祈祷书中。"
+        + "他以智力施展神术，可从可用职业的神术列表中选学法术，并把学会的法术记录在自己的祈祷书中。"
         + "他还能把神术卷轴抄入祈祷书，从而掌握他人无法企及的神术。";
 
     /// <summary>
@@ -249,77 +227,10 @@ internal static class Archivist {
     // ---------- 0. 卷宗表：所有神术职业法术表的并集 ----------
 
     private static BlueprintSpellList ConfigureSpellList() {
-        var byLevel = new List<BlueprintAbilityReference>[10];
-        for (int lvl = 0; lvl <= 9; lvl++) {
-            byLevel[lvl] = new List<BlueprintAbilityReference>();
-        }
-
-        // 来源 = 8 张基础神术职业表 + 按 UMM 选项追加的领域表 / 神术系神话表
-        var sources = new List<string>(DivineSpellListGuids);
-        bool withDomain = Main.ModSettings == null || Main.ModSettings.AllowDomainSpells;
-        bool withMythic = Main.ModSettings != null && Main.ModSettings.AllowMythicDivineSpells;
-        if (withDomain) sources.AddRange(DomainSpellListGuids);
-        if (withMythic) sources.AddRange(MythicDivineSpellListGuids);
-
-        var seen = new HashSet<string>();
-
-        // 外层按法术环、内层按来源表遍历 —— 这样同一个法术会被收在它出现的**最低环**。
-        for (int lvl = 0; lvl <= 9; lvl++) {
-            foreach (var listGuid in sources) {
-                try {
-                    var source = BlueprintTool.Get<BlueprintSpellList>(listGuid);
-                    if (source?.SpellsByLevel == null) continue;
-
-                    foreach (var level in source.SpellsByLevel) {
-                        if (level == null || level.SpellLevel != lvl) continue;
-
-                        foreach (var spell in level.SpellsRefs) {
-                            if (spell == null) continue;
-                            if (seen.Add(spell.ToString())) {
-                                byLevel[lvl].Add(spell);
-                            }
-                        }
-                    }
-                } catch (Exception e) {
-                    Main.Log?.Log($"[卷宗学者] 读取法术表 {listGuid} 失败：{e.Message}");
-                }
-            }
-        }
-
-#if QQYX_3R_112
-        // Inherit the Magic domain when the player includes domain spells, even
-        // if BlueprintCore defers populating native spell-list components.
-        if (withDomain) {
-            if (Anyspell.OrdinarySpell is { } ordinary && seen.Add(ordinary.AssetGuid.ToString()))
-                byLevel[3].Add(ordinary.ToReference<BlueprintAbilityReference>());
-            if (Anyspell.GreaterSpell is { } greater && seen.Add(greater.AssetGuid.ToString()))
-                byLevel[6].Add(greater.ToReference<BlueprintAbilityReference>());
-        }
-#endif
-
-        var spellsByLevel = new SpellLevelList[10];
-        int total = 0;
-        for (int lvl = 0; lvl <= 9; lvl++) {
-            var entry = new SpellLevelList(lvl);
-            foreach (var spell in byLevel[lvl]) {
-                entry.SpellsRefs.Add(spell);
-            }
-            spellsByLevel[lvl] = entry;
-            total += byLevel[lvl].Count;
-        }
-
-        Main.Log?.Log($"[卷宗学者] 卷宗表合并完成：{total} 个法术，来自 {sources.Count} 张法术表"
-            + $"（基础神术 {DivineSpellListGuids.Length}"
-            + (withDomain ? $" + 领域 {DomainSpellListGuids.Length}" : "（未含领域）")
-            + (withMythic ? $" + 神话神术 {MythicDivineSpellListGuids.Length}" : "（未含神话）")
-            + "）");
-
+        // Create the original stable BP now; publish its rows only after all registered
+        // class routes and deferred blueprint edits have had a chance to resolve.
         return SpellListConfigurator.New("ArchivistSpellList", SpellListGuid)
-            .OnConfigure(bp => { bp.SpellsByLevel = spellsByLevel; })
-            // 注意：这里**不能**用 Configure(delayed: true)。
-            // BlueprintCore 的延迟队列由它自己的 patch 在蓝图加载后 flush（默认优先级），
-            // 而本 mod 的 Init_Postfix 是 Priority.Last，晚于它 —— 排进去就没人执行了。
-            .Configure();
+            .OnConfigure(bp => ArchivistDivineCatalog.Bind(bp)).Configure();
     }
 
     // ---------- 1. 每日法术位表 ----------

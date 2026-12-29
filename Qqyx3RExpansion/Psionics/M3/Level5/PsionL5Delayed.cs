@@ -82,7 +82,7 @@ internal static class PsionL5Delayed {
 
 public sealed class QqyxL5DelayedTarget:BlueprintComponent,IAbilityTargetRestriction {
     public bool IsTargetRestrictionPassed(UnitEntityData caster,TargetWrapper target) =>
-        PsionL5Delayed.Valid(caster,target?.Unit,PsionClass.ManifestingLevel(caster));
+        PsionL5Delayed.Valid(caster,target?.Unit,Psiotheurgist.PowerML(caster,PsionL5Delayed.Id));
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster,TargetWrapper target) =>
         PsionClass.Text("Choose a legal nearby creature with INT 3 or higher.","选择智力至少 3 的合法近距生物。");
 }
@@ -105,11 +105,11 @@ public sealed class QqyxL5DelayedState:UnitPart {
     [JsonProperty] private string instance,area;
     [JsonProperty] private int ml,dc;
     [JsonProperty] private TimeSpan due;
-    [JsonProperty] private bool turnBased;
+    [JsonProperty] private bool turnBased,bolstered;
     internal Buff Focus=>Owner?.Buffs.Enumerable.FirstOrDefault(x=>x.UniqueId==instance && x.Blueprint==PsionL5Delayed.FocusBuff);
     internal void Arm(UnitEntityData victim,Buff buff,ManifestPlan p) {
         target=victim; instance=buff.UniqueId; area=PsionL2BrainLock.Area;
-        ml=p.Source.ManifesterLevel;dc=p.DifficultyClass;
+        ml=p.Source.ManifesterLevel;dc=p.DifficultyClass;bolstered=p.Bolstered;
         due=Game.Instance.TimeController.GameTime+TimeSpan.FromSeconds(6);
         turnBased=CombatController.IsInTurnBasedCombat();
     }
@@ -133,7 +133,7 @@ public sealed class QqyxL5DelayedState:UnitPart {
         try {resisted=context.TriggerRule(new RuleSpellResistanceCheck(context,victim)).IsSpellResisted;}
         finally {PsionL5Delayed.Completion=false;}
         if(resisted || context.TriggerRule(new RuleSavingThrow(victim,SavingThrowType.Fortitude,dc){Reason=context}).IsPassed)return;
-        context.TriggerRule(new RuleDealDamage(Owner,victim,new DirectDamage(new DiceFormula(18,DiceType.D6))) {SourceAbility=context.SourceAbility});
+        context.TriggerRule(new RuleDealDamage(Owner,victim,new DirectDamage(new DiceFormula(18,DiceType.D6),PsionM4Bolster.Flat(context,bolstered,18))) {SourceAbility=context.SourceAbility});
     }
 }
 public sealed class QqyxL5DelayedFocus:UnitBuffComponentDelegate,

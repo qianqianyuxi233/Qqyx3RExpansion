@@ -45,7 +45,7 @@ internal static class PsionM4Feats {
         if(features.Any(x=>x==null) || features.Distinct().Count()!=features.Length)
             throw new InvalidOperationException("M4 feat roster is missing a blueprint or has a duplicate.");
         foreach(var feature in features.Where(x=>x!=PsionM4Delay.Feature&&x!=PsionM4Empower.Feature
-            && x!=PsionM4Metapsionics.Maximize && x!=PsionM4Metapsionics.Quicken && x!=PsionM4Metapsionics.Twin))RegisterPsionicFeat(feature);
+            && x!=PsionM4Bolster.Feature && x!=PsionM4Metapsionics.Maximize && x!=PsionM4Metapsionics.Quicken && x!=PsionM4Metapsionics.Twin))RegisterPsionicFeat(feature);
         var refs=features.Select(x=>(Blueprint<BlueprintFeatureReference>)x.AssetGuid.ToString()).ToArray();
         for(int i=0;i<Milestones.Length;i++) {
             int level=Milestones[i];
@@ -95,12 +95,13 @@ internal static class PsionM4CastSettings {
             Maximized=c.Maximized&&PsionM4Metapsionics.Has(unit,PsionM4Metapsionics.Maximize)&&PsionM4Metapsionics.MaximizeSupports(id),
             Quickened=c.Quickened&&PsionM4Metapsionics.Has(unit,PsionM4Metapsionics.Quicken)&&PsionM4Metapsionics.QuickenSupports(id),
             Twinned=c.Twinned&&PsionM4Metapsionics.Has(unit,PsionM4Metapsionics.Twin)&&PsionM4Metapsionics.TwinSupports(id),
+            Bolstered=c.Bolstered&&PsionM4Metapsionics.Has(unit,PsionM4Bolster.Feature)&&PsionM4Bolster.Supports(id),
         };
     }
     internal static PsionicCastOptions Merge(UnitEntityData unit,string id,PsionicCastOptions choice) {
         var m=Read(unit,id);
         return choice with {Overchannel=m.Overchannel,Empowered=m.Empowered,Extended=m.Extended,
-            Maximized=m.Maximized,Quickened=m.Quickened,Twinned=m.Twinned};
+            Maximized=m.Maximized,Quickened=m.Quickened,Twinned=m.Twinned,Bolstered=m.Bolstered};
     }
     internal static void Set(UnitEntityData unit,string id,PsionicCastOptions c) {
         if(unit==null||id==null||c.MetaCount>PsionM4Metapsionics.Capacity(unit))return;

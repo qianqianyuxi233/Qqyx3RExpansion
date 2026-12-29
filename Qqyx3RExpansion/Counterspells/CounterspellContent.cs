@@ -45,13 +45,13 @@ internal static class CounterspellContent {
     internal static BlueprintBuff BattlemagicPerceptionBuff { get; private set; }
 
     internal static bool IsDispelCounterVariant(BlueprintAbility ability) => ability?.AssetGuid.ToString() is
-        DispelMagicCounterGuid or GreaterDispelMagicCounterGuid or DispelPsionicsCounterGuid or PsionL10LegendaryDispel.CounterGuid;
+        DispelMagicCounterGuid or GreaterDispelMagicCounterGuid or DispelPsionicsCounterGuid or PsionL10LegendaryDispel.CounterGuid or PsionL10LegendaryDispel.FreeCounterGuid;
     internal static bool TryGetDispelCap(BlueprintAbility ability, out int cap) {
         cap = ability?.AssetGuid.ToString() switch {
             DispelMagicGuid or DispelMagicTargetGuid or DispelMagicAreaGuid or DispelMagicCounterGuid
                 or PsionL3Control.DispelBp or PsionL3Control.DispelUnit or PsionL3Control.DispelArea or DispelPsionicsCounterGuid => 10,
             PsionL10LegendaryDispel.Blueprint or PsionL10LegendaryDispel.TargetGuid or PsionL10LegendaryDispel.AreaGuid
-                or PsionL10LegendaryDispel.CounterGuid => PsionL10LegendaryDispel.UnlimitedNativeCasterLevel,
+                or PsionL10LegendaryDispel.CounterGuid or PsionL10LegendaryDispel.FreeCounterGuid => PsionL10LegendaryDispel.UnlimitedNativeCasterLevel,
             GreaterDispelMagicGuid or GreaterDispelMagicTargetGuid or GreaterDispelMagicAreaGuid or GreaterDispelMagicCounterGuid => 20,
             _ => 0,
         };
@@ -212,3 +212,4 @@ public sealed class QqyxThreeRDispelAction : ContextAction {
     }
 }
 #endif
+

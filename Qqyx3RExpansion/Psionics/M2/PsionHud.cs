@@ -514,7 +514,7 @@ internal sealed partial class PsionHud : MonoBehaviour {
                 if (power.TryAbility(out var ability)) eligible.Add((power, bonusSlot, ability));
             footer.text = learnNotice ?? L($"Expanded Knowledge: {PsionM4Expanded.Choices(unit).Count}/{PsionM4Expanded.Slots(unit)}",
                 $"扩展知识 {PsionM4Expanded.Choices(unit).Count}/{PsionM4Expanded.Slots(unit)}");
-        } else foreach (var power in PsionLearning.Catalog) {
+        } else foreach (var power in learning ? PsionLearning.Catalog : PsionLearning.AllPowers) {
             int slot = learning ? PsionLearning.LearningSlot(unit, pool, power, known) : 0;
             if ((learning ? slot > 0 : known.ContainsKey(power.Id)) && power.TryAbility(out var ability))
                 eligible.Add((power, slot, ability));

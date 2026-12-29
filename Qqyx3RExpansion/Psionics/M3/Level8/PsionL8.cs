@@ -202,7 +202,7 @@ public sealed class PsionL8Apply : ContextAction {
                 else if (Context.SavingThrow?.IsPassed == true) {
                     new ContextActionDealDamage {
                         DamageType = new DamageTypeDescription { Type = DamageType.Direct },
-                        Value = new ContextDiceValue { DiceType = DiceType.D6, DiceCountValue = 5 },
+                        Value = new ContextDiceValue { DiceType = DiceType.D6, DiceCountValue = 5, BonusValue = 0 },
                     }.RunAction();
                 }
                 break;

@@ -44,7 +44,7 @@ internal static class PsionGemstoneBreath {
         ("899da0a746294cd48802427e7a82f8c1", "bb9838862d064bcbb9a77871bebb177a", "topaz", "Topaz: Desiccation", "黄玉：活物脱水", SpellDescriptor.None),
     };
     internal static readonly ConditionalWeakTable<AbilityExecutionContext, Shot> Shots = new();
-    internal sealed record Shot(int Tier);
+    internal sealed record Shot(int Tier,bool Bolstered);
 
     internal static void Configure() {
         PsionicAbilityAdapter.RegisterPower(new PsionicPowerDefinition(PsionL4Attack.Breath, 7, true, true,
@@ -129,6 +129,7 @@ public sealed class PsionGemstoneState : UnitPart, ITurnBasedUnitTurnEndedHandle
     [JsonProperty] private int ml;
     [JsonProperty] private int dc;
     [JsonProperty] private int concentration;
+    [JsonProperty] internal bool Bolstered;
     [JsonProperty] private int blockedTurns;
     [JsonProperty] private TimeSpan until;
     private Buff Find() => factId != null
@@ -143,6 +144,7 @@ public sealed class PsionGemstoneState : UnitPart, ITurnBasedUnitTurnEndedHandle
         if (buff == null) return;
         buff.IsFromSpell = true;
         tier = next;
+        Bolstered = plan.Bolstered;
         factId = buff.UniqueId;
         ml = plan.Source.ManifesterLevel;
         charges = ml / 2;
@@ -215,7 +217,7 @@ public sealed class PsionGemstoneDelivery : AbilityDeliverProjectile {
         var state = context.MaybeCaster?.Get<PsionGemstoneState>();
         var buff = state?.Spend(Tier);
         if (buff == null) yield break;
-        PsionGemstoneBreath.Shots.Add(context, new PsionGemstoneBreath.Shot(Tier));
+        PsionGemstoneBreath.Shots.Add(context, new PsionGemstoneBreath.Shot(Tier,state.Bolstered));
         try {
             using var native = base.Deliver(context, target);
             while (native.MoveNext()) {
@@ -254,7 +256,7 @@ public sealed class PsionGemstoneEffect : ContextAction {
             2 => new DamageTypeDescription { Type = DamageType.Force },
             _ => new DamageTypeDescription { Type = DamageType.Direct },
         };
-        PsionL4Attack.Deal(type, 2 + shot.Tier * 2, DiceType.D6, 0, true, true, Context);
+        PsionL4Attack.Deal(type, 2 + shot.Tier * 2, DiceType.D6, PsionM4Bolster.Flat(Context,shot.Bolstered,2+shot.Tier*2), true, true, Context);
         if (victim.State.IsDead) return;
         if (shot.Tier == 0 && !reflex.IsPassed)
             PsionL4Attack.ApplyTimed(PsionGemstoneBreath.Blind, 6);

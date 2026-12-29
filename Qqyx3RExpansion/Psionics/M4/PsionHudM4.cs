@@ -44,7 +44,8 @@ internal sealed partial class PsionHud {
         bool canQuick = PsionM4Metapsionics.Has(owner, PsionM4Metapsionics.Quicken) && PsionM4Metapsionics.QuickenSupports(power.Id)
             && power.Ability?.ActionType == Kingmaker.UnitLogic.Commands.Base.UnitCommand.CommandType.Standard;
         bool canTwin = PsionM4Metapsionics.Has(owner, PsionM4Metapsionics.Twin) && PsionM4Metapsionics.TwinSupports(power.Id);
-        bool hasFeats = max > 0 || canEmpower || canDelay || canMax || canQuick || canTwin;
+        bool canBolster = PsionM4Metapsionics.Has(owner, PsionM4Bolster.Feature) && PsionM4Bolster.Supports(power.Id);
+        bool hasFeats = canBolster || max > 0 || canEmpower || canDelay || canMax || canQuick || canTwin;
         if (!hasFeats && pool.Implants == 0) return 0f;
 
         bool isOpen = hasFeats && openFeatsFor == power.Id;
@@ -66,7 +67,8 @@ internal sealed partial class PsionHud {
                 (c.Extended ? L(" · Extend", " · 延时") : "") +
                 (c.Maximized ? L(" · Maximize", " · 极效") : "") +
                 (c.Quickened ? L(" · Quicken", " · 瞬发") : "") +
-                (c.Twinned ? L(" · Twin", " · 双发") : "");
+                (c.Twinned ? L(" · Twin", " · 双发") : "") +
+                (c.Bolstered ? L(" · Bolster", " · 增效") : "");
             int extra = PsionAugmentMenu.Extra(owner, power.Id);
             int link = PsionicManifesting.LinkCredit(extra, pool.AvailableLinks);
             int price = power.Cost + extra + c.MetaCost - link;
@@ -75,9 +77,9 @@ internal sealed partial class PsionHud {
         });
         if (!isOpen) return 40f;
 
-        var body = PsionNativeSkin.Frame(parent, power.Id + " feat controls", 10, y + 36f, InnerW, 112,
+        var body = PsionNativeSkin.Frame(parent, power.Id + " feat controls", 10, y + 36f, InnerW, canBolster ? 148 : 112,
             PsionNativeSkin.Deep, PsionNativeSkin.CopperSoft);
-        var msg = skin.Text(body, "", 12, 80, InnerW - 24, 26, 13, PsionNativeSkin.Gold, fullLine: true);
+        var msg = skin.Text(body, "", 12, canBolster ? 116 : 80, InnerW - 24, 26, 13, PsionNativeSkin.Gold, fullLine: true);
         void Change(int choice) {
             if (!OwnsCurrentPage(owner)) return;
             var current = PsionM4CastSettings.Read(owner, power.Id);
@@ -88,6 +90,7 @@ internal sealed partial class PsionHud {
                 3 when canMax => current with { Maximized = !current.Maximized },
                 4 when canQuick => current with { Quickened = !current.Quickened },
                 5 when canTwin => current with { Twinned = !current.Twinned },
+                6 when canBolster => current with { Bolstered = !current.Bolstered },
                 _ => current,
             };
             if (next.MetaCount > PsionM4Metapsionics.Capacity(owner)) {
@@ -106,6 +109,8 @@ internal sealed partial class PsionHud {
         Button maxed = canMax ? skin.Button(body, L("Maximize", "极效"), 8, 44, btnW, 30, () => Change(3), PsionNativeSkin.Card, 13) : null;
         Button quick = canQuick ? skin.Button(body, L("Quicken", "瞬发"), 16 + btnW, 44, btnW, 30, () => Change(4), PsionNativeSkin.Card, 13) : null;
         Button twin = canTwin ? skin.Button(body, L("Twin", "双发"), 24 + btnW * 2, 44, btnW, 30, () => Change(5), PsionNativeSkin.Card, 13) : null;
+
+        Button bolster = canBolster ? skin.Button(body, L("Bolster", "增效"), 8, 80, btnW, 30, () => Change(6), PsionNativeSkin.Card, 13) : null;
 
         refreshRows.Add(() => {
             var c = PsionM4CastSettings.Read(owner, power.Id);
@@ -126,10 +131,11 @@ internal sealed partial class PsionHud {
             PaintToggle(maxed, L("Maximize", "极效") + State(c.Maximized, 4), c.Maximized);
             PaintToggle(quick, L("Quicken", "瞬发") + State(c.Quickened, 6), c.Quickened);
             PaintToggle(twin, L("Twin", "双发") + State(c.Twinned, 6), c.Twinned);
+            PaintToggle(bolster, L("Bolster", "增效") + State(c.Bolstered, 2), c.Bolstered);
             msg.color = PsionNativeSkin.Muted;
             msg.text = L($"Metapsionic feats: {c.MetaCount}/{PsionM4Metapsionics.Capacity(owner)}",
                 $"超能专长：{c.MetaCount}/{PsionM4Metapsionics.Capacity(owner)}");
         });
-        return 154f;
+        return canBolster ? 190f : 154f;
     }
 }

@@ -97,8 +97,9 @@ internal static class MartialBattleFeats {
     }
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class Expire {
-        static void Postfix(TurnController __instance) {
-            if(!Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance))WhiteRavenRules.Remove(__instance.Rider,bulwarkBuff);
+        static void Postfix(TurnController __instance,bool __runOriginal) {
+            if(!__runOriginal)return;
+            if(Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance))WhiteRavenRules.Remove(__instance.Rider,bulwarkBuff);
         }
     }
     private sealed class Strike {internal int Cha;}

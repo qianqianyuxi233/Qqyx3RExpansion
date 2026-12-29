@@ -27,7 +27,7 @@ internal sealed partial class PsionHud {
         refreshRows.Add(() => {
             var choice = PsionAugmentMenu.Selection(owner, power.Id);
             var state = (choice, PsionM4CastSettings.Read(owner, power.Id), PsionClass.EffectiveManifestingLevel(owner),
-                PsionClass.ManifestingLevel(owner), owner.Stats.Intelligence.ModifiedValue, pool.Available, pool.AvailableLinks);
+                Psiotheurgist.PowerML(owner,power.Id), owner.Stats.Intelligence.ModifiedValue, pool.Available, pool.AvailableLinks);
             if (object.Equals(previous, state)) return;
             previous = state;
             var picked = options.FirstOrDefault(data => PsionicAbilityAdapter.TryPlan(data, out _, PsionicAbilityAdapter.SelectedChoice(data)));
@@ -44,6 +44,7 @@ internal sealed partial class PsionHud {
             if (plan.Maximized && plan.Empowered) marks.Add(L("max + half normal roll", "最大值＋另掷一次取一半"));
             else if (plan.Maximized) marks.Add(L("maximized", "极效取最大值"));
             else if (plan.Empowered) marks.Add(L("empowered", "强效叠加一半"));
+            if (plan.Bolstered) marks.Add(L("Bolster: +2 per damage die", "增效：每伤害骰 +2"));
             marks.Add($"{plan.TotalCost} PP");
             bool shortPp = plan.TotalCost > pool.Available;
             if (shortPp) marks.Add(L("insufficient PP", "PP 不足"));
@@ -69,15 +70,26 @@ internal sealed partial class PsionHud {
         string R(int n) => L($"{n} rounds", $"{n} 轮");
         string M(int n) => L($"{n} min", $"{n} 分钟");
         string H(int n) => L($"{n} h", $"{n} 小时");
-        string D(int n, int sides = 6) => L($"base {n}d{sides}", $"基础 {n}d{sides}");
+        string Roll(int n, int sides = 6) => $"{n}d{sides}" + (p.Bolstered ? $" + {2 * Math.Max(0,n)}" : "");
+        string D(int n, int sides = 6) => L("base ", "基础 ") + Roll(n,sides);
         string DC() => " · DC " + p.DifficultyClass;
         return p.Power.Id switch {
-            PsionL10.Iron => L($"Fast healing 12; AC, saves and SR +{PsionL10.DefenseBonus(e)}", $"快速治疗 12；AC、豁免及法抗 +{PsionL10.DefenseBonus(e)}") + " / " + R(ml),
-            PsionL10.Destruction => D(p.Effect.DamageDice) + L(" in 20 ft; includes allies", "；20 英尺内含友军"),
-            PsionL10.Slash => D(p.Effect.DamageDice) + L(" slashing; stun 1 round", " 挥砍；眩晕 1 轮") + DC(),
+            PsionAzataMythicBook.Strike or PsionAzataMythicBook.Heart => N("Rerolls, keep highest: ", "累计重骰取高：", PsionAzataMythicBook.Rerolls(e)) + " / " + R(ml),
+            PsionAzataMythicBook.Swerve => N("Enemy rerolls, keep lowest: ", "敌方累计重骰取低：", PsionAzataMythicBook.Rerolls(e)) + " / " + R(ml),
+            PsionAzataMythicBook.Dance => N("BAB target: ", "基本攻击加值：", data.Caster.Progression.CharacterLevel + e / 2) + " / " + R(ml),
+            PsionAzataMythicBook.Time => N("Extra standard actions / round: ", "每轮额外标准动作：", PsionAzataTimeActions.ExtraActions(e)) + " / " + R(ml),
+            PsionAzataMythicBook.Prism => N("All six ability scores: +", "六项属性神秘加值 +", 6 + e / 2) + " / " + R(ml),
+            PsionL10.Iron => (Main.ExpandedPsionicsEnabled
+                ? L($"Fast healing 12; mystic AC, saves and SR +{PsionL10.DefenseBonus(e)}", $"快速治疗 12；AC、豁免及法抗神秘加值 +{PsionL10.DefenseBonus(e)}")
+                : L($"Fast healing 12; AC, saves and SR +{PsionL10.DefenseBonus(e)}", $"快速治疗 12；AC、豁免及法抗 +{PsionL10.DefenseBonus(e)}")) + " / " + R(ml),
+            PsionL10.Destruction => D(p.Effect.DamageDice) + L(" in 20 ft; includes allies", "；20 英尺内含友军") +
+                (Main.ExpandedPsionicsEnabled ? L("; 5 damage types", "；5 种伤害类型") : ""),
+            PsionL10.Slash => (Main.ExpandedPsionicsEnabled
+                ? L("Will failure: death; success: ", "意志失败：死亡；成功：") + D(p.Effect.DamageDice) + L(" slashing", " 挥砍")
+                : D(p.Effect.DamageDice) + L(" slashing; stun 1 round", " 挥砍；眩晕 1 轮")) + DC(),
 #if QQYX_3R_112
             PsionL10LegendaryDispel.Id => N("Dispel and counter: d20 + ", "解除及反制：d20＋",
-                PsionL10LegendaryDispel.CheckBonus(ml, e)),
+                PsionL10LegendaryDispel.CheckBonus(ml, e)) + (Main.ExpandedPsionicsEnabled ? L("; first counter per round free action", "；每轮首次反制为自由动作") : ""),
 #endif
             "vigor" => N("Temporary HP ", "临时生命 ", 5 * p.Cost) + " · " + M(ml),
             "inertial-armor" => N("Armor AC +", "护甲 AC +", 4 + e / 2 + PsionMythicAbilities.ArmorBonus(data.Caster.Unit, data.Caster.Unit, false)) + " · " + H(ml),
@@ -101,6 +113,12 @@ internal sealed partial class PsionHud {
             "temporal-reiteration" => L("Extends eligible effects by one round", "符合条件的效果延长 1 轮"),
             "empathic-transfer-hostile" => N("Maximum transferred HP ", "转移生命上限 ", m > 0 ? Math.Min(m, Math.Min(90, 50 + 10 * (e >= 6 ? e - 6 : e))) : Math.Min(90, 50 + 10 * (e >= 6 ? e - 6 : e))),
             "crystal-shard" => D(1 + e),
+            "control-object" => D(1) + $" + {p.Source.KeyModifier}",
+            "matter-agitation" => L($"1 fixed / {Roll(1,4)} / {Roll(1)} each later round", $"首轮固定1 / 次轮 {Roll(1,4)} / 此后每轮 {Roll(1)}"),
+            "burrowing-bonds" => PsionL4Control.BondsOption(e,m,out _,out _,out int ongoing) ? D(3)+L($"; {Roll(ongoing+1)} per round",$"；之后每轮 {Roll(ongoing+1)}") : null,
+            "gemstone-breath" => D(2+2*(e/2)) + L(" per release"," / 每次释放"),
+            "recall-death" => L($"On successful save {Roll(5)}; otherwise death",$"豁免成功 {Roll(5)}；否则死亡"),
+            "assimilate" => D(20),
             "energy-ray" => D(1 + e) + L(" before element modifiers", "（能量类型修正前）"),
             "mind-thrust" => D(1 + e, 10) + DC(),
             "energy-missile" => D(3 + e) + L(" per target; element modifies", " /每目标，元素修正另计"),
@@ -121,7 +139,7 @@ internal sealed partial class PsionHud {
             "dispel-psionics" => N("Dispel check: d20 + ", "解除检定：d20 + ", Math.Min(ml, 10) + 2 * e),
             "energy-bolt" or "energy-burst" or "energy-cone" => D(5 + e) + L(" before element modifiers", "（能量类型修正前）"),
             "energy-retort" => D(4) + " · " + M(ml + e),
-            "energy-wall" => R(ml) + L(" · 2d6 ongoing", " · 每轮 2d6"),
+            "energy-wall" => R(ml) + L($" · {Roll(2)} ongoing, energy modifiers additional", $" · 每轮 {Roll(2)}，元素加值另计"),
             "mental-barrier" => N("Deflection AC +", "偏斜 AC +", 4 + m) + " · " + R(1 + e - 4 * m),
             "psionic-blast" => L("Stun ", "震慑 ") + R(1 + e / 2) + DC(),
             "touchsight" => N("Range (ft) ", "范围（尺）", 60 + 10 * (e / 2)) + " · " + M(ml),
@@ -131,15 +149,15 @@ internal sealed partial class PsionHud {
             "empathic-feedback" => N("Retaliation cap ", "单次反伤上限 ", 5 + e) + " · " + M(10 * ml),
             "death-urge" => R(1 + e / 4) + DC(),
             "intellect-fortress" => R(1 + e) + L(" · halves eligible damage", " · 适用伤害减半"),
-            "hail-of-crystals" => D(9 + e, 4) + L(" burst; +5d4 on direct hit", " 爆发；直接命中 +5d4"),
+            "hail-of-crystals" => D(9 + e, 4) + L($" burst; direct hit additionally {Roll(5,4)}", $" 爆发；直接命中另加 {Roll(5,4)}"),
             "baleful-teleport" => D(9 + e) + DC() + L($" · penetration +{e / 2}", $" · 穿抗 +{e / 2}"),
-            "celestial-conduit" => D(9 + e) + L($" (constructs {5 + e}d6)", $"（构装体 {5 + e}d6）") + DC(),
+            "celestial-conduit" => D(9 + e) + L($" (constructs {Roll(5+e)})", $"（构装体 {Roll(5+e)}）") + DC(),
             "power-resistance" => N("Spell resistance ", "法术抗力 ", 12 + ml) + " · " + M(ml),
             "tower-of-iron-will" => N("Mind-affecting SR ", "影响心灵法抗 ", 19 + e) + " · " + R(1 + e),
             "psychotic-break" => R(ml) + DC(),
             "psychic-crush" => D(3 + e / 2) + L(" on successful save", " 豁免成功时"),
             "cranial-deluge" => D(18) + DC(),
-            "disintegrate-psionic" => D(22 + 2 * e) + L("; 5d6 on successful save", "；豁免成功 5d6") + DC(),
+            "disintegrate-psionic" => D(22 + 2 * e) + L($"; {Roll(5)} on successful save", $"；豁免成功 {Roll(5)}") + DC(),
             "energy-barrage" => D(5 + e / 4) + L(" per burst ×3", " /每处，共 3 处") + DC(),
             "stygian-bolt" => L($"{1 + e / 4}d4 negative levels", $"{1 + e / 4}d4 个负向等级") + DC(),
             "energy-trap" => D(5 + e) + L(" initial burst before element modifiers", " 初爆，元素修正前"),
@@ -148,7 +166,7 @@ internal sealed partial class PsionHud {
             "temporal-acceleration" => N("Extra turns ", "额外回合 ", 1 + e / 4),
             "oak-body" => M(ml + e),
             "ultrablast" => D(13 + e) + DC(),
-            "tornado-blast" => D(Math.Min(24, 17 + e)) + L(" burst; +8d6 on direct hit", " 爆发；直接命中 +8d6") + DC(),
+            "tornado-blast" => D(Math.Min(24, 17 + e)) + L($" burst; direct hit additionally {Roll(8)}", $" 爆发；直接命中另加 {Roll(8)}") + DC(),
             "microcosm" => L($"HP limits: {100 + 10 * e} single / {30 + 10 * e} each / {300 + 10 * e} total", $"HP 上限：单体 {100 + 10 * e} / 群体每个 {30 + 10 * e} / 合计 {300 + 10 * e}"),
             "stygian-conflagration" => L($"1d4 + {e / 2} negative levels", $"1d4＋{e / 2} 个负向等级"),
             _ => null,

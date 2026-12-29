@@ -93,7 +93,7 @@ internal static class PsionPowerLink {
         ? Game.Instance.Player.Inventory?.Count(Item) ?? 0 : 0;
 
     internal static bool CanImplant(UnitEntityData unit) {
-        if (Item == null || binding == null || !CanOperate(unit) || unit.IsInCombat) return false;
+        if (Item == null || binding == null || !CanOperate(unit) || unit.IsInCombat || Game.Instance?.Player?.IsInCombat != false) return false;
         int count = unit.Get<UnitPartPsionicPool>()?.Implants ?? 0;
         return PsionicManifesting.CanImplantLink(count, Capacity(unit), unit.Stats.HitPoints.PermanentValue)
             && InPack(unit) > 0;

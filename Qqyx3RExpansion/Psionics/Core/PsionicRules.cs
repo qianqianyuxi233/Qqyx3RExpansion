@@ -33,19 +33,19 @@ internal sealed record PsionicPowerDefinition(
 internal sealed record ManifestPlan(PsionicSource Source, PsionicPowerDefinition Power, int PowerLevel,
     int Cost, int DifficultyClass, PsionicEffect Effect, int MenuOption = 0,
     int Overchannel = 0, bool Empowered = false, bool Extended = false, int LinkShards = 0,
-    int OverchannelDamageDice = -1, bool Maximized = false, bool Quickened = false, bool Twinned = false) {
+    int OverchannelDamageDice = -1, bool Maximized = false, bool Quickened = false, bool Twinned = false, bool Bolstered = false) {
     // Cost is the manifestation cost, without feat surcharge; existing power effects
     // use it as the augmentation budget. Only the transaction should use TotalCost.
     internal int TrueNameBonus { get; init; }
     internal int LinkUsed=>PsionicManifesting.LinkUsed(Cost-Power.BaseCost,LinkShards);
     internal int TotalCost=>Cost+Options.MetaCost-PsionicManifesting.LinkCredit(Cost-Power.BaseCost,LinkShards);
-    internal PsionicCastOptions Options=>new(Cost-Power.BaseCost,MenuOption,Overchannel,Empowered,Extended,LinkShards,Maximized,Quickened,Twinned);
+    internal PsionicCastOptions Options=>new(Cost-Power.BaseCost,MenuOption,Overchannel,Empowered,Extended,LinkShards,Maximized,Quickened,Twinned,Bolstered);
 }
 internal readonly record struct PsionicCastOptions(int Extra, int MenuOption = 0,int Overchannel = 0,
     bool Empowered = false,bool Extended = false,int LinkShards = 0,
-    bool Maximized = false, bool Quickened = false, bool Twinned = false) {
-    internal int MetaCost=>(Empowered?2:0)+(Extended?2:0)+(Maximized?4:0)+(Quickened?6:0)+(Twinned?6:0);
-    internal int MetaCount=>(Empowered?1:0)+(Extended?1:0)+(Maximized?1:0)+(Quickened?1:0)+(Twinned?1:0);
+    bool Maximized = false, bool Quickened = false, bool Twinned = false, bool Bolstered = false) {
+    internal int MetaCost=>(Empowered?2:0)+(Extended?2:0)+(Maximized?4:0)+(Quickened?6:0)+(Twinned?6:0)+(Bolstered?2:0);
+    internal int MetaCount=>(Empowered?1:0)+(Extended?1:0)+(Maximized?1:0)+(Quickened?1:0)+(Twinned?1:0)+(Bolstered?1:0);
 }
 
 internal static class PsionicRules {
@@ -101,12 +101,13 @@ internal static class PsionicManifesting {
             || level > source.MaximumPowerLevel || source.KeyAbilityScore < 10 + level
             || source.ManifesterLevel < power.BaseCost || extraPoints - LinkCredit(extraPoints,choice.LinkShards) > source.ManifesterLevel - power.BaseCost - choice.MetaCost
             || (long)power.BaseCost+extraPoints+choice.MetaCost > int.MaxValue
+            || (choice.Bolstered && !PsionM4Bolster.Supports(power.Id))
             || !PsionLevelOneChoices.Accepts(power.Id, choice)
             || !power.Augment(extraPoints, out var effect) || effect == null) return false;
 
         plan = new ManifestPlan(source, power, level, power.BaseCost + extraPoints,
             PsionicRules.SaveDC(level, source.KeyModifier, effect.DifficultyBonus + PsionL2Choices.ExtraDifficulty(power.Id, choice)), effect, choice.MenuOption,choice.Overchannel,choice.Empowered,choice.Extended,choice.LinkShards,
-            Maximized:choice.Maximized,Quickened:choice.Quickened,Twinned:choice.Twinned);
+            Maximized:choice.Maximized,Quickened:choice.Quickened,Twinned:choice.Twinned,Bolstered:choice.Bolstered);
         return true;
     }
 }

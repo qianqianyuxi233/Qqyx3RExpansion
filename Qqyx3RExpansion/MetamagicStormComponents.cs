@@ -1,4 +1,7 @@
 using System.Collections.Generic;
+using HarmonyLib;
+using Kingmaker.EntitySystem;
+using System.Linq;
 using BlueprintCore.Utils;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
@@ -25,6 +28,15 @@ public class UnitPartMetamagicStorm : UnitPart {
     [JsonProperty]
     private readonly List<string> m_Granted = new List<string>();
 
+    // Legacy records have no proven ownership; never delete them.
+    [JsonProperty]
+    private readonly Dictionary<string,string> m_Owned = new();
+
+    internal void ForgetOwnership(Feature feature) {
+        if(feature != null && m_Owned.TryGetValue(feature.Blueprint.AssetGuid.ToString(),out var id)
+           && id == feature.UniqueId) m_Owned.Remove(feature.Blueprint.AssetGuid.ToString());
+    }
+
     public bool HasGranted {
         get { return m_Granted.Count > 0; }
     }
@@ -32,8 +44,13 @@ public class UnitPartMetamagicStorm : UnitPart {
     /// <summary>发放奖励：专长 + 标记特性。</summary>
     public void Grant(BlueprintFeature feat, BlueprintFeature marker) {
         if (feat != null) {
-            base.Owner.Descriptor.Progression.Features.AddFeature(feat, null);
-            m_Granted.Add(feat.AssetGuid.ToString());
+            var guid = feat.AssetGuid.ToString();
+            if (!Owner.HasFact(feat)) {
+                var granted = Owner.Descriptor.Progression.Features.AddFeature(feat, null);
+                if (granted != null && !string.IsNullOrEmpty(granted.UniqueId) && granted.Source == null)
+                    m_Owned[guid] = granted.UniqueId;
+            }
+            m_Granted.Add(guid);
         }
         if (marker != null) {
             base.Owner.Descriptor.Progression.Features.AddFeature(marker, null);
@@ -42,12 +59,14 @@ public class UnitPartMetamagicStorm : UnitPart {
 
     /// <summary>遣散：删掉当初给的专长与标记特性。</summary>
     public void Dispel(BlueprintFeature marker) {
-        foreach (var guid in m_Granted) {
-            var feat = BlueprintTool.Get<BlueprintFeature>(guid);
-            if (feat != null) {
-                base.Owner.RemoveFact(feat);
-            }
+        foreach (var owned in new Dictionary<string,string>(m_Owned)) {
+            var feat = BlueprintTool.Get<BlueprintFeature>(owned.Key);
+            var existing = feat == null ? null : Owner.Descriptor.Progression.Features.Enumerable
+                .FirstOrDefault(f => f.Blueprint == feat && f.UniqueId == owned.Value);
+            if (existing != null && existing.Source == null && existing.SourceItem == null && existing.Rank == 1)
+                Owner.RemoveFact(existing);
         }
+        m_Owned.Clear();
         m_Granted.Clear();
 
         if (marker != null) {
@@ -130,5 +149,15 @@ public class ContextActionDispelMetamagicStorm : ContextAction {
 
         part.Dispel(Marker);
         Main.Log?.Log("[超魔风暴] " + unit.CharacterName + " 已遣散超魔风暴的力量");
+    }
+}
+
+[HarmonyPatch(typeof(FeatureCollection),"PrepareFactForAttach")]
+internal static class MetamagicStormSharedFeature {
+    // Native merges same-blueprint facts even at the rank cap. A later
+    // grant is not attributable to this effect, so preserve the shared fact.
+    private static void Postfix(Feature fact, Feature __result) {
+        if (__result != null && fact != null && !ReferenceEquals(fact,__result))
+            __result.Owner?.Unit?.Get<UnitPartMetamagicStorm>()?.ForgetOwnership(__result);
     }
 }

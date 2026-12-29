@@ -4,6 +4,14 @@ using BlueprintCore.Blueprints.CustomConfigurators.Classes.Selection;
 using BlueprintCore.Utils;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
+using Kingmaker.Blueprints.Classes.Prerequisites;
+using Kingmaker.Blueprints.Classes.Spells;
+using Kingmaker.Blueprints.Root;
+using Kingmaker.Blueprints.JsonSystem;
+using Kingmaker.UnitLogic;
+using Kingmaker.UnitLogic.Class.LevelUp;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace Qqyx3RExpansion;
 
@@ -84,7 +92,18 @@ internal static class SacredExorcistSpellbooks {
     internal static void Configure() {
         var options = new List<Blueprint<BlueprintFeatureReference>>();
 
-        foreach (var book in Books) {
+        var all=Books.ToList();
+        foreach(var career in BlueprintRoot.Instance.Progression.CharacterClasses) {
+            if(career==null || career.IsMythic) continue;
+            foreach(var b in new[]{career.Spellbook}.Concat(career.Archetypes.Select(ar=>ar?.RemoveSpellbook==false ? ar.ReplaceSpellbook : null))) {
+                if(b==null || b.IsMythic || all.Any(x=>x.SpellbookGuid==b.AssetGuid.ToString())) continue;
+                string key=b.AssetGuid.ToString();
+                using var sha=SHA256.Create();
+                string id=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes("Qqyx3R.SacredExorcist.Book."+key)),0,16).Replace("-","").ToLowerInvariant();
+                all.Add(new Book { Key=key, Name=b.Name.ToString(), Guid=id, ClassGuid=career.AssetGuid.ToString(), SpellbookGuid=key });
+            }
+        }
+        foreach (var book in all) {
             var name = "SacredExorcistSpellbook" + book.Key;
             options.Add(FeatureConfigurator.New(name, book.Guid)
                 .SetDisplayName(LocalizationTool.CreateString(name + ".Name",
@@ -96,7 +115,7 @@ internal static class SacredExorcistSpellbooks {
                 .SetIsClassFeature()
                 // 可以选 10 次（对应神圣驱魔师的 10 个等级）
                 .SetRanks(10)
-                .AddPrerequisiteClassLevel(book.ClassGuid, 1)
+                .AddComponent(new SacredExorcistBookPrerequisite { Book=BlueprintTool.GetRef<BlueprintSpellbookReference>(book.SpellbookGuid) })
                 .AddSpellbookLevel(BlueprintTool.GetRef<BlueprintSpellbookReference>(book.SpellbookGuid))
                 .Configure());
         }
@@ -115,4 +134,16 @@ internal static class SacredExorcistSpellbooks {
 
         Main.Log?.Log($"[神圣驱魔师] 已注册 {options.Count} 个法术书提升选项");
     }
+}
+
+[TypeId("c27ad64b369e44a29cb33cee32bed2a1")]
+public sealed class SacredExorcistBookPrerequisite : Prerequisite {
+    public BlueprintSpellbookReference Book;
+    public override bool CheckInternal(FeatureSelectionState selectionState,UnitDescriptor unit,LevelUpState state) {
+        var book=Book?.Get();
+        return book!=null && !book.IsMythic && unit!=null &&
+            unit.Progression.Classes.Any(c=>c.Spellbook==book && !c.CharacterClass.IsMythic) &&
+            unit.Spellbooks.Any(b=>b.Blueprint==book);
+    }
+    public override string GetUITextInternal(UnitDescriptor unit) => "拥有此法术书";
 }

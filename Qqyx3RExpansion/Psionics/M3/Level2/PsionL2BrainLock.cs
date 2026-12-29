@@ -161,7 +161,7 @@ public sealed class PsionBrainLockTarget : BlueprintComponent, IAbilityTargetRes
     public bool IsTargetRestrictionPassed(UnitEntityData caster, TargetWrapper target) {
         var choice = PsionicHarmonyPatches.TryGetFrozenChoice(caster, PsionL2BrainLock.Id, out var frozen)
             ? frozen : PsionAugmentMenu.Selection(caster, PsionL2BrainLock.Id);
-        return PsionL2BrainLock.ValidTarget(choice.Extra, PsionClass.ManifestingLevel(caster), target?.Unit, caster);
+        return PsionL2BrainLock.ValidTarget(choice.Extra, Psiotheurgist.PowerML(caster,PsionL2Choices.Brain), target?.Unit, caster);
     }
 
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster, TargetWrapper target) =>

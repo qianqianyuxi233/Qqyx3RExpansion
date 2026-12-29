@@ -286,9 +286,10 @@ internal static class StoneDragonContent {
     }
     [HarmonyPatch(typeof(TurnController), nameof(TurnController.Prepare))]
     private static class RemoveMove {
-        private static void Postfix(TurnController __instance) {
+        private static void Postfix(TurnController __instance,bool __runOriginal) {
+            if(!__runOriginal)return;
             var unit = __instance.Rider;
-            if (noMoveAction == null || Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance) ||
+            if (noMoveAction == null || !Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance) ||
                 !WhiteRavenRules.Has(unit, noMoveAction)) return;
             // Three native seconds are one move action; spending only that budget preserves standard/swift
             // and does not turn this into a speed-0 or Dazed condition.

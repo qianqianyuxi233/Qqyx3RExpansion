@@ -15,7 +15,7 @@ internal sealed partial class WhiteRavenPanel : MonoBehaviour {
     private static Rect area=new(40,140,620,480);
     private static Vector2 scroll;
     private static IDisposable coreRegistration;
-    private static bool coreChecked;
+    private static bool coreChecked; private static float coreRetryAfter; private static int coreAttempts;
     private static readonly ViewState Fallback=new();
     private sealed class ViewState {
         internal int Tab,Offset,TyrannyOffset;
@@ -41,10 +41,11 @@ internal sealed partial class WhiteRavenPanel : MonoBehaviour {
 
     private void Update() {
         if(!WhiteRaven.Available)return;
-        if(!coreChecked) {
-            coreChecked=true;
+        if(!coreChecked && coreAttempts<5 && Time.realtimeSinceStartup>=coreRetryAfter) {
+            ++coreAttempts; coreRetryAfter=Time.realtimeSinceStartup+2f;
             try {
                 coreRegistration=PanelPages.Register("qqyx3r.nine-swords","九剑",Mount,220,u=>MartialSourceDispatch.HasCareer(u)||MartialGear.HasGear(u));
+                coreChecked=true;
                 Main.Log?.Log("[NineSwords] QqyxCore page registered.");
             } catch(Exception ex) {Main.Log?.Log("[NineSwords] Core page unavailable: "+ex.Message);}
         }

@@ -26,6 +26,9 @@ internal static class PsionicAbilityAdapter {
 
     public static bool TryPlan(AbilityData ability, out ManifestPlan plan, PsionicCastOptions? choiceOverride = null,
         PsionicResourceTransaction reservation = null) {
+        // Reject stale ability references and restored commands before any PP transaction.
+        if (!Main.ExpandedPsionicsEnabled && Mark(ability) is { } expansion &&
+            (PsionAzataMythicBook.IsExclusive(expansion.PowerId) || PsionL10.IsExpandedDestructionVariant(ability.Blueprint) || PsionL10LegendaryDispel.IsFreeCounter(ability))) { plan=null; return false; }
         if (!choiceOverride.HasValue && PsionicHarmonyPatches.TryGetCommandPlan(ability, out plan)) return true;
         plan = null;
         var mark = Mark(ability);
@@ -40,7 +43,11 @@ internal static class PsionicAbilityAdapter {
             (ability.SourceItem!=null&&(choice.MetaCost>0||choice.Overchannel>0)))return false;
         if (ability.SourceItem!=null) choice=choice with { LinkShards=0 };
         var pool=unit.Get<UnitPartPsionicPool>();
-        if (!PsionicManifesting.TryPlan(source(unit), power, choice, out plan, PsionM4Metapsionics.Capacity(unit))
+        var manifestationSource = source(unit);
+        int linkedLevel = ability.SourceItem == null ? Psiotheurgist.BonusForPower(unit, power.Id) : 0;
+        if (manifestationSource != null && linkedLevel > 0)
+            manifestationSource = manifestationSource with { ManifesterLevel = manifestationSource.ManifesterLevel + linkedLevel };
+        if (!PsionicManifesting.TryPlan(manifestationSource, power, choice, out plan, PsionM4Metapsionics.Capacity(unit))
             || (plan.LinkUsed>0 && (reservation==null ? pool?.CanReserveLinks(plan)!=true
                 : pool?.HasReservedLinks(reservation,plan)!=true))) {
             plan=null;
@@ -52,7 +59,7 @@ internal static class PsionicAbilityAdapter {
             DifficultyClass = plan.DifficultyClass + trueName,
             TrueNameBonus = trueName,
         };
-        if (mark.Energy == PsionEnergy.Electricity && mark.PowerId is not (PsionM3.Ray or "energy-barrage"))
+        if (mark.Energy == PsionEnergy.Electricity && mark.PowerId is not (PsionM3.Ray or "energy-barrage" or PsionL10.Destruction))
             plan = plan with { DifficultyClass = plan.DifficultyClass + 2 };
         return true;
     }
@@ -79,5 +86,6 @@ internal static class PsionicAbilityAdapter {
         Concentration = unit.Stats.Constitution.Bonus,
     };
 }
+
 
 

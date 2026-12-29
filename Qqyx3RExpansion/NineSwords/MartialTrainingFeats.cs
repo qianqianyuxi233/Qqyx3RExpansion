@@ -77,6 +77,7 @@ internal static class MartialTrainingFeats {
                     config.AddComponent(new WhiteRavenTarget{Key=whiteTarget.Key});
                 if(NineSwordsAreaPreview.For(m.Key) is {} area)config.AddComponent(area);
                 var ab=config.Configure();
+                MartialAnimations.Register(ab,m);
                 var granted=stance?MartialStanceToggles.RegisterFeat(m,id,ab).ToReference<BlueprintUnitFactReference>():ab.ToReference<BlueprintUnitFactReference>();
                 var featConfig=FeatureConfigurator.New("QqyxTraining."+id+".Feat",NineSwordsContent.Id("training.feat."+id))
                     .SetDisplayName(display).SetDescription(details).SetIcon(src.Icon)

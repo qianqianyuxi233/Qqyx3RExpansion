@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using HarmonyLib;
+using Kingmaker.EntitySystem.Entities;
 using System;
 using Kingmaker.Blueprints;
 using Kingmaker.Blueprints.Classes;
@@ -34,6 +37,20 @@ public class ContextActionGrantShriver : ContextAction {
         return "Grant Shriver benefits (HD snapshot)";
     }
 
+    internal static int HighestTier(int requested,IEnumerable<int> current) =>
+        Math.Max(requested,current.DefaultIfEmpty(-1).Max());
+
+    [HarmonyPatch(typeof(UnitEntityData),"OnApplyPostLoadFixes")]
+    private static class RepairLegacyTiers {
+        private static void Postfix(UnitEntityData __instance) {
+            if(__instance?.Descriptor?.Buffs==null) return;
+            var owned=__instance.Buffs.Enumerable
+                .Select(b=>(Buff:b,Tier:Array.IndexOf(Shriver.FastHealingGuids,b.Blueprint.AssetGuid.ToString())))
+                .Where(x=>x.Tier>=0).OrderByDescending(x=>x.Tier).ToArray();
+            foreach(var stale in owned.Skip(1)) stale.Buff.Remove();
+        }
+    }
+
     public override void RunAction() {
         var unit = base.Target.Unit;
         if (unit == null) {
@@ -55,7 +72,13 @@ public class ContextActionGrantShriver : ContextAction {
         if (fmIndex >= 0 && fmIndex < m_FastHealing.Length) {
             var buff = m_FastHealing[fmIndex] == null ? null : m_FastHealing[fmIndex].Get();
             if (buff != null) {
-                unit.Descriptor.Buffs.AddBuff(buff, null, null);
+                var tiers = m_FastHealing.Select(r => r?.Get()).ToArray();
+                var active = unit.Descriptor.Buffs.Enumerable.Where(b => Array.IndexOf(tiers, b.Blueprint) >= 0).ToArray();
+                int highest = HighestTier(fmIndex,active.Select(b=>Array.IndexOf(tiers,b.Blueprint)));
+                var retained = active.FirstOrDefault(b => b.Blueprint == tiers[highest]);
+                foreach (var old in active)
+                    if (old != retained) old.Remove();
+                if (retained == null) unit.Descriptor.Buffs.AddBuff(tiers[highest], null, null);
             }
         }
 

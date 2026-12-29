@@ -80,16 +80,18 @@ public sealed class PsionL4BondsApply : ContextAction {
             || !PsionL4Control.BondsOption(plan.Cost - plan.Power.BaseCost, plan.MenuOption, out int size, out int dc, out int damage)
             || (int)unit.Descriptor.State.Size > (int)Size.Medium + size
             || PsionL4Control.Save(Context, unit, SavingThrowType.Reflex, plan.DifficultyClass)) return;
-        var rule = PsionL4BondsState.Pierce(Context, cast.MaybeCaster, unit, 3);
+        var rule = PsionL4BondsState.Pierce(Context, cast.MaybeCaster, unit, 3,plan.Bolstered);
         if (unit.State.IsDead) return;
         var buff = PsionL4Control.ApplyBuff(unit, PsionL4Control.Bound, Context, TimeSpan.FromSeconds(6 * plan.Source.ManifesterLevel), true);
-        var state = buff?.GetComponent<PsionL4BondsState>();
-        state?.Set(dc, damage + 1);
-        state?.RefreshCutActions();
+        buff?.CallComponents<PsionL4BondsState>(state => {
+            state.Set(dc, damage + 1,plan.Bolstered);
+            state.RefreshCutActions();
+        });
     }
 }
 public sealed class PsionL4BondsMemory {
     [JsonProperty] public int DC;
+    [JsonProperty] public bool Bolstered;
     [JsonProperty] public int Dice = 1;
     [JsonProperty] public int Last;
     [JsonProperty] public int ShellHP = 30;
@@ -98,7 +100,7 @@ public sealed class PsionL4BondsState : UnitBuffComponentDelegate<PsionL4BondsMe
     internal int Bonus => Data.DC;
     internal int LastDamage => Data.Last;
     internal const int ShellAC = 5, ShellHardness = 12, ShellMaxHP = 30;
-    internal void Set(int dc, int dice) { Data.DC = dc; Data.Dice = dice; Data.Last = 0; Data.ShellHP = ShellMaxHP; }
+    internal void Set(int dc, int dice,bool bolster) { Data.Bolstered=bolster; Data.DC = dc; Data.Dice = dice; Data.Last = 0; Data.ShellHP = ShellMaxHP; }
     internal static bool Ally(UnitEntityData actor, UnitEntityData victim) =>
         actor != null && victim != null && actor != victim && actor.IsInGame && !actor.State.IsDead
         && !actor.IsEnemy(victim) && (actor.Faction == victim.Faction || (actor.Group != null && actor.Group == victim.Group)
@@ -131,11 +133,11 @@ public sealed class PsionL4BondsState : UnitBuffComponentDelegate<PsionL4BondsMe
     public void OnNewRound() {
         var caster = Buff.Context.MaybeCaster;
         if (caster == null || Owner.State.IsDead) return;
-        Data.Last = Pierce(Buff.Context, caster, Owner, Data.Dice).Result;
+        Data.Last = Pierce(Buff.Context, caster, Owner, Data.Dice,Data.Bolstered).Result;
         if (Owner.State.IsDead == false) RefreshCutActions();
     }
-    internal static RuleDealDamage Pierce(MechanicsContext context, UnitEntityData source, UnitEntityData unit, int dice) {
-        var damage = new PhysicalDamage(new ModifiableDiceFormula(new DiceFormula(dice, DiceType.D6)), 0, PhysicalDamageForm.Piercing);
+    internal static RuleDealDamage Pierce(MechanicsContext context, UnitEntityData source, UnitEntityData unit, int dice,bool bolster) {
+        var damage = new PhysicalDamage(new ModifiableDiceFormula(new DiceFormula(dice, DiceType.D6)), PsionM4Bolster.Flat(context,bolster,dice), PhysicalDamageForm.Piercing);
         return context.TriggerRule(new RuleDealDamage(source, unit, damage) { SourceAbility = context.SourceAbility });
     }
 }
@@ -158,7 +160,8 @@ public sealed class PsionL4BondsEscape : ContextAction {
             return;
         }
         if (caster != unit) return;
-        int bonus = buff.GetComponent<PsionL4BondsState>()?.Bonus ?? 0;
+        int bonus = 0;
+        buff.CallComponents<PsionL4BondsState>(state => bonus = state.Bonus);
         var check = Mode == 0 ? RuleStatCheck.Create(unit, StatType.Strength, 20 + bonus)
             : new RuleSkillCheck(unit, StatType.SkillMobility, 25 + bonus);
         if (Context.TriggerRule(check).Success) buff.Remove();
@@ -172,7 +175,8 @@ internal static class PsionL4BondsConcentration {
         var actor = __instance.Executor;
         var buff = actor?.Buffs.GetBuff(PsionL4Control.Bound);
         if (buff is not { IsSuppressed: false }) return;
-        int damage = buff.GetComponent<PsionL4BondsState>()?.LastDamage ?? 0;
+        int damage = 0;
+        buff.CallComponents<PsionL4BondsState>(state => damage = state.LastDamage);
         var rule = Rulebook.Trigger(new RuleCheckConcentration(actor, __instance.Ability) { CustomDC = 20 + damage / 2 });
         if (!rule.Success) __instance.ConcentrationCheckFailed = true;
     }
@@ -217,7 +221,7 @@ public sealed class PsionL4BondsCutAction : ContextAction {
             int roll = Context.TriggerRule(new RuleRollDice(ally, hit.ModifiedDiceFormula)).Result;
             damage += Math.Max(0, roll + hit.CreateDamage().TotalBonus);
         }
-        shell.HitShell(damage);
+        buff.CallComponents<PsionL4BondsState>(state => state.HitShell(damage));
     }
 }
 [HarmonyPatch(typeof(UnitUseAbility), nameof(UnitUseAbility.CanStart), MethodType.Getter)]

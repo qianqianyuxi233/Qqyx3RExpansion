@@ -131,7 +131,7 @@ internal static class MartialStyleFeats {
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class Prepare {
         static void Prefix(TurnController __instance) {
-            if(Reactions.ReactionRuntime.IsControlTurn(__instance))return;
+            if(!Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance))return;
             Travels.Remove(__instance); WhiteRavenRules.Remove(__instance.Rider,mobileDodge);
         }
     }

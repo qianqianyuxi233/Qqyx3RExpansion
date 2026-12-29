@@ -228,7 +228,8 @@ internal static class Anyspell {
     [HarmonyPatch(typeof(CopyScroll),nameof(CopyScroll.CanCopy))]
     private static class Eligibility {
         private static void Postfix(CopyScroll __instance,ItemEntity item,UnitEntityData unit,ref bool __result) {
-            if(!__result && SafePick(__instance,item,unit)!=null)__result=true;
+            if(!__result && (SafePick(__instance,item,unit)!=null ||
+                ArchivistVariantScroll.TryPick(__instance,item,unit,out _,out _,out _)))__result=true;
         }
     }
     [HarmonyPatch(typeof(CopyItem),nameof(CopyItem.Copy))]
@@ -238,6 +239,10 @@ internal static class Anyspell {
             if(SafePick(copier,item,unit) is { } choice) {
                 SaveCopy(choice);
                 return false; // Never let CopyItem remove the scroll a second time.
+            }
+            if(ArchivistVariantScroll.TryPick(copier,item,unit,out var book,out var child,out var rank)) {
+                ArchivistVariantScroll.Copy(copier,item,unit,book,child,rank);
+                return false; // This path owns native scroll removal exactly once.
             }
             return copier.CanCopy(item,unit); // Normal legal copying remains native.
         }

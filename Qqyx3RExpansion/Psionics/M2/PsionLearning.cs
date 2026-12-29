@@ -1,4 +1,5 @@
 using BlueprintCore.Utils;
+using Newtonsoft.Json;
 using Kingmaker.Blueprints;
 using Kingmaker.UnitLogic;
 using Kingmaker.Utility;
@@ -9,6 +10,24 @@ using Kingmaker.UnitLogic.Abilities.Components;
 using Kingmaker.PubSubSystem;
 
 namespace Qqyx3RExpansion.Psionics;
+
+// Track exact fact IDs in the save. Old saves have no proof of source;
+// retain unknown native facts instead of deleting an external mod's grant.
+public sealed class UnitPartPsionLearningOwnership : UnitPart {
+    [JsonProperty] private readonly Dictionary<string,string> m_Owned = new();
+
+    internal void Record(Ability fact) {
+        if (fact != null && !string.IsNullOrEmpty(fact.UniqueId))
+            m_Owned[fact.Blueprint.AssetGuid.ToString()] = fact.UniqueId;
+    }
+    internal void Retract(BlueprintAbility blueprint) {
+        if (!m_Owned.TryGetValue(blueprint.AssetGuid.ToString(),out var id)) return;
+        m_Owned.Remove(blueprint.AssetGuid.ToString());
+        var fact = Owner.Abilities.GetAbility(blueprint);
+        if (fact != null && fact.UniqueId == id && fact.SourceItem == null)
+            Owner.RemoveFact(fact);
+    }
+}
 
 internal static class PsionLearning {
     internal sealed record Power(string Id, string Guid, string En, string Zh,
@@ -189,7 +208,9 @@ internal static class PsionLearning {
     }
 
     internal static int BaseCostFor(string id) => id!=null&&ById.TryGetValue(id,out var power)?power.Cost:1;
-    private static readonly Dictionary<string, Power> ById = Catalog.ToDictionary(p => p.Id, StringComparer.Ordinal);
+    // Ordinary/Expanded Knowledge pickers use Catalog only. Auto-only powers still need native facts, PP lookup and a casting UI.
+    internal static readonly Power[] AllPowers = Catalog.Concat(PsionAzataMythicBook.Powers).ToArray();
+    private static readonly Dictionary<string, Power> ById = AllPowers.ToDictionary(p => p.Id, StringComparer.Ordinal);
     internal static readonly IReadOnlyDictionary<string, int> Empty = new Dictionary<string, int>();
     internal static string BaseLine(int rank, int pp) => rank > 0
         ? PsionClass.Text($"Power level {rank} · Base cost {pp} PP", $"基础环级：{rank} 环 · 基础消耗：{pp} PP")
@@ -217,7 +238,7 @@ internal static class PsionLearning {
     private static bool Permitted(UnitEntityData unit, Power power) =>
         power.Discipline < 0 || PsionClass.HasDiscipline(unit, power.Discipline);
     private static bool Valid(UnitEntityData unit, int slot, Power power, int sml) =>
-        power.Rank <= SlotLimit(slot, sml) && Permitted(unit, power);
+        !PsionAzataMythicBook.IsExclusive(power.Id) && power.Rank <= SlotLimit(slot, sml) && Permitted(unit, power);
 
     internal static IReadOnlyDictionary<string, int> GetKnown(UnitEntityData unit, Dictionary<int, string> learned) {
         int level = PsionClass.Level(unit);
@@ -234,6 +255,7 @@ internal static class PsionLearning {
         if (PsionClass.GrantsTenthRank(sml))
             foreach (var epic in PsionLHigh.TenthRank)
                 known[epic.Id] = epic.Rank;
+        PsionAzataMythicBook.AddEligible(unit, sml, known);
         return known;
     }
 
@@ -247,7 +269,7 @@ internal static class PsionLearning {
         if(!Reactions.ReactionSpells.SynchronicityEnabled && power.Id==Reactions.ReactionSpells.SyncId)return 0;
 #endif
         int sml = PsionClass.EffectiveManifestingLevel(unit);
-        if (sml <= 0 || power.Rank >= 10 || known.ContainsKey(power.Id) || PsionM4Expanded.HasChoice(unit,power.Id) || !Permitted(unit, power) || !power.TryAbility(out _)
+        if (sml <= 0 || PsionAzataMythicBook.IsExclusive(power.Id) || power.Rank >= 10 || known.ContainsKey(power.Id) || PsionM4Expanded.HasChoice(unit,power.Id) || !Permitted(unit, power) || !power.TryAbility(out _)
             || unit.Stats.Intelligence.CalculatePermanentValueWithoutEnhancement() < 10 + power.Rank) return 0;
         var entries = pool.LearnedPsionPowers;
         for (int slot = 1; slot <= PsionClass.KnownCapacity(sml); slot++) {
@@ -271,7 +293,7 @@ internal static class PsionLearning {
 
         // The engine owns the Ability and its conversions. Attach and verify it before committing
         // the slot; never make an uncastable choice permanent or grant a variant as a separate fact.
-        if (!TryGrant(unit, blueprint, out var native, out _)) return false;
+        if (!TryGrant(unit, blueprint, out var native, out var firstAdded)) return false;
         var learned = pool.LearnedPsionPowers;
         var hadPrevious = learned.TryGetValue(slot, out var previous);
         learned[slot] = power.Id;
@@ -280,6 +302,7 @@ internal static class PsionLearning {
         if (!TryGrant(unit, blueprint, out native, out _)) {
             if (hadPrevious) learned[slot] = previous;
             else learned.Remove(slot);
+            if (firstAdded) unit.Get<UnitPartPsionLearningOwnership>()?.Retract(blueprint);
             return false;
         }
         NotifyNativeMenu(native);
@@ -301,9 +324,12 @@ internal static class PsionLearning {
         native = null;
         added = false;
         bool hadFact = unit.HasFact(blueprint);
+        Ability created = null;
         try {
-            if (unit.Abilities.GetAbility(blueprint) == null && !hadFact)
+            if (unit.Abilities.GetAbility(blueprint) == null && !hadFact) {
                 unit.Descriptor.AddFact(blueprint);
+                created = unit.Abilities.GetAbility(blueprint);
+            }
             var current = unit.Abilities.GetAbility(blueprint);
             if (current?.Data == null || current.Hidden
                 || !ReferenceEquals(current.Data.Caster?.Unit, unit))
@@ -316,12 +342,13 @@ internal static class PsionLearning {
                     throw new InvalidOperationException("Incomplete native ability variants");
             }
             native = current;
-            added = !hadFact;
+            added = created != null && ReferenceEquals(created,current);
+            if (added) unit.Ensure<UnitPartPsionLearningOwnership>().Record(current);
             return true;
         } catch (Exception error) {
             // Undo only a new native fact, leaving any pre-existing fact or saved selection untouched.
-            if (!hadFact && unit.HasFact(blueprint)) {
-                try { unit.Descriptor.RemoveFact(blueprint); }
+            if (created != null && ReferenceEquals(unit.Abilities.GetAbility(blueprint),created)) {
+                try { unit.RemoveFact(created); }
                 catch (Exception undoError) { Main.Log?.Log("[Psionics] Could not roll back ability: " + undoError.Message); }
             }
             Main.Log?.Log("[Psionics] Could not verify native ability " + blueprint.AssetGuid + ": " + error.Message);
@@ -342,11 +369,11 @@ internal static class PsionLearning {
     private static void SyncFacts(UnitEntityData unit, IReadOnlyDictionary<string, int> known) {
         // Repair an existing selection without writing any learned slot; remove stale prototype
         // grants independently. A broken blueprint must not prevent other powers being restored.
-        foreach (var power in Catalog) {
+        foreach (var power in AllPowers) {
             if (known.ContainsKey(power.Id)) {
                 if (power.TryAbility(out var blueprint) && TryGrant(unit, blueprint, out var native, out bool added) && added)
                     NotifyNativeMenu(native);
-            } else Reconcile(unit, power.Guid, false);
+            } else Reconcile(unit, power.Guid, false,PsionAzataMythicBook.IsExclusive(power.Id));
         }
 #if QQYX_TRAINING_DUMMY
         if (PsionL5StandardProbe.Ready)
@@ -364,12 +391,24 @@ internal static class PsionLearning {
         Reconcile(unit, PsionL7.DismissOak, known.ContainsKey("oak-body"));
         Reconcile(unit, PsionL4Control.DismissBondsBp, known.ContainsKey(PsionL4Choices.Bonds));
     }
-    private static void Reconcile(UnitEntityData unit, string guid, bool enabled) {
+    private static void Reconcile(UnitEntityData unit, string guid, bool enabled, bool exclusive=false) {
         try {
             var ability = BlueprintTool.Get<BlueprintAbility>(guid);
             if (ability == null) return;
-            if (enabled && !unit.HasFact(ability)) unit.Descriptor.AddFact(ability);
-            else if (!enabled && unit.HasFact(ability)) unit.Descriptor.RemoveFact(ability);
+            if (enabled && !unit.HasFact(ability)) {
+                unit.Descriptor.AddFact(ability);
+                var granted = unit.Abilities.GetAbility(ability);
+                if (granted != null) unit.Ensure<UnitPartPsionLearningOwnership>().Record(granted);
+            } else if (!enabled) {
+                unit.Get<UnitPartPsionLearningOwnership>()?.Retract(ability);
+                // These six exact blueprints are reserved solely for qualifying Azata
+                // merged spellbooks, never for normal learning. Older legitimate saves
+                // predate the ownership ledger, but must still lose the exclusive ability
+                // when the rule is disabled or eligibility is lost. An active effect is
+                // a different Buff blueprint and must not be removed here.
+                if(exclusive && unit.Abilities.GetAbility(ability) is {SourceItem:null} legacy)
+                    unit.RemoveFact(legacy);
+            }
         } catch (Exception error) {
             Main.Log?.Log("[Psionics] Could not synchronize native ability " + guid + ": " + error.Message);
         }

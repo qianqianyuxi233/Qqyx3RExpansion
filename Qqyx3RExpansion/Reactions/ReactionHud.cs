@@ -303,18 +303,19 @@ internal sealed class ReactionHud : MonoBehaviour {
             var item = pageOffers[i];
             int y = 84 + i * 58;
             bool immediate = PsionL10LegendaryDispel.IsCounter(item.Source.Ability) || ReactionSpellBattleRing.IsCounter(item.Source.Ability);
-            var budget = item.FreeCounter ? L("FREE ACTION", "自由动作")
+            bool free = item.FreeCounter || item.LegendaryFree;
+            var budget = free ? L("FREE ACTION", "自由动作")
                 : immediate ? L("IMMEDIATE", "直觉动作")
                 : BudgetLabel(item.Source.Budget);
-            var bc = BudgetColors(budget, item.Source.Budget, item.FreeCounter, immediate);
+            var bc = BudgetColors(budget, item.Source.Budget, free, immediate);
 
             skin.Button(prompt, "", 16, y, promptW - 32, 50, () => ReactionRuntime.Accept(item),
-                PsionNativeSkin.Card, 15, item.FreeCounter ? PsionNativeSkin.Emerald : PsionNativeSkin.CopperSoft);
+                PsionNativeSkin.Card, 15, free ? PsionNativeSkin.Emerald : PsionNativeSkin.CopperSoft);
             DrawIcon(prompt, item.Source, 24, y + 6, 38);
             skin.Text(prompt, ReactionRuntime.CounterOfferName(item), 72, y + 5, promptW - 242, 22, 15,
                 PsionNativeSkin.White, true, fullLine: true);
 
-            string costNote = item.FreeCounter ? L("No action cost", "不消耗动作")
+            string costNote = free ? L("No action cost", "不消耗动作")
                 : item.Source.Armed ? L("Readied release", "已预备释放")
                 : item.Source.Rules.UsesSwiftDebt ? L("Uses next swift", "占用下轮迅捷")
                 : L("No swift debt", "不欠迅捷");

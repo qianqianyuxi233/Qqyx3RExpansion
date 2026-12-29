@@ -220,7 +220,7 @@ public sealed class QqyxL7Effect : ContextAction {
             if(Target?.Unit is not { } enemy || !caster.IsEnemy(enemy))return;
             new ContextActionDealDamage { DamageType=new DamageTypeDescription { Type=DamageType.Direct },
                 HalfIfSaved=true,DisableSneakDamage=true,IsAoE=true,
-                Value=new ContextDiceValue{DiceType=DiceType.D6,DiceCountValue=13+extra} }.RunAction();
+                Value=new ContextDiceValue{DiceType=DiceType.D6,DiceCountValue=13+extra,BonusValue=0} }.RunAction();
             return;
         }
         if(!PsionL7.ValidTarget(plan,caster,Target))return;

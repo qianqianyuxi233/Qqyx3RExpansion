@@ -54,6 +54,10 @@ internal static class PsionL6Temporal {
             AccessTools.Method(typeof(TurnController),"InvokeCursorUpdate"));
     private sealed record Request(CombatController Controller, TurnController Outer,UnitEntityData Unit,MechanicsContext Source,int Rounds,bool Arcane);
     private static Request pending;
+    private static float pendingSeconds;
+    private const float BoundaryTimeout=12f;
+    internal static float AdvanceBoundaryWait(float elapsed,float delta) =>
+        elapsed + Math.Max(0f,float.IsNaN(delta)?0f:delta);
     private sealed class Window {
         internal Request Request;
         internal TurnController Inner;
@@ -111,6 +115,7 @@ internal static class PsionL6Temporal {
     private static void QueuePrivateTurns(UnitEntityData unit,MechanicsContext context,int rounds,bool arcane) {
         if(!Eligible(unit) || rounds<1)return;
         var c=Game.Instance.TurnBasedCombatController;
+        pendingSeconds=0f;
         pending=new Request(c,c.CurrentTurn,unit,context,rounds,arcane);
     }
     private static bool SameCombat(Request r)=>CombatController.IsInTurnBasedCombat() &&
@@ -121,7 +126,19 @@ internal static class PsionL6Temporal {
         if(pending is not {} r || controller!=r.Controller)return;
         if(!SameCombat(r) || controller.CurrentTurn!=r.Outer || !r.Unit.State.CanAct ||
             (r.Arcane && PsionL6Null.Inside(r.Unit))) {pending=null;return;}
-        if(Game.Instance.IsPaused || controller.WaitingForUI || r.Outer.HasRunningCommands || !r.Unit.Commands.Empty || Game.Instance.ProjectileController.HasLaunchedProjectile(r.Unit,null))return;
+        if(Game.Instance.IsPaused || controller.WaitingForUI)return;
+        bool running=r.Outer.HasRunningCommands, occupied=!r.Unit.Commands.Empty;
+        bool projectile=Game.Instance.ProjectileController.HasLaunchedProjectile(r.Unit,null);
+        if(running || occupied || projectile) {
+            pendingSeconds=AdvanceBoundaryWait(pendingSeconds,Game.Instance.TimeController.DeltaTime);
+            if(pendingSeconds>=BoundaryTimeout) {
+                // Never interrupt or restart an unrelated command to acquire the private turn.
+                // Release ToEnd; native command resolution gets control back.
+                pending=null;
+                Main.Log?.Error(TemporalLog(r)+": safe boundary unavailable; cancelled private turns (running="+running+", occupied="+occupied+", projectile="+projectile+").");
+            }
+            return;
+        }
         pending=null;
         var cd=r.Unit.CombatState.Cooldown;
         var w=new Window {Request=r,Remaining=r.Rounds,Standard=cd.StandardAction,Move=cd.MoveAction,Swift=cd.SwiftAction};

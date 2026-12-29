@@ -160,6 +160,27 @@ internal static class PsionSkins {
                 Main.Log?.Log("[Psionics] Could not return a retiring pet's implanted skin.");
     }
 
+    // Explicit pet detachment is a persistent change in the native relationship:
+    // RemoveMaster removes both pet and companion parts. Ordinary area/party
+    // transitions keep this relationship intact. Preview pets must never touch inventory.
+    private static void ReturnDetachedPartyPet(UnitEntityData pet) {
+        if (!configured || pet==null || pet.PreviewOf!=null || pet.IsDisposingNow ||
+            pet.Master is not {} master || master.PreviewOf!=null ||
+            Game.Instance?.Player?.PartyAndPets.Contains(master)!=true || Equipped(pet)==null) return;
+        try {
+            if(!ReturnToPack(pet)) Main.Log?.Error("[Psionics] Could not return the retiring pet's skin.");
+        } catch(Exception e) { Main.Log?.Error("[Psionics] Returning pet skin failed: "+e); }
+    }
+
+    [HarmonyPatch(typeof(UnitEntityData),nameof(UnitEntityData.RemoveMaster))]
+    private static class PetDetach {
+        private static void Prefix(UnitEntityData __instance)=>ReturnDetachedPartyPet(__instance);
+    }
+    [HarmonyPatch(typeof(UnitEntityData),"OnMarkedForDestroy")]
+    private static class PetDestroy {
+        private static void Prefix(UnitEntityData __instance)=>ReturnDetachedPartyPet(__instance);
+    }
+
     private static string Id(int suffix) => Prefix + suffix.ToString("D4", System.Globalization.CultureInfo.InvariantCulture);
 
     internal static bool CanOperate(UnitEntityData unit) => configured && unit != null && unit.IsInGame
@@ -214,7 +235,11 @@ internal static class PsionSkins {
         if (index < 0 || pack == null || !pack.IsPushEnable) return false;
         var detached = slot.Take();
         if (detached == null) return false;
-        pack.Add(detached);
+        try { pack.Add(detached); }
+        catch {
+            if(detached.Collection==null)slot.Put(detached);
+            throw;
+        }
         ClearFacts(unit, index);
         return true;
     }

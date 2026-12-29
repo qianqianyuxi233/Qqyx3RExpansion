@@ -291,8 +291,9 @@ internal static class IronHeartContent {
 
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class MoveRound {
-        static void Postfix(TurnController __instance) {
-            if(_mobileDodge!=null && !Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance))
+        static void Postfix(TurnController __instance,bool __runOriginal) {
+            if(!__runOriginal)return;
+            if(_mobileDodge!=null && Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance))
                 WhiteRavenRules.Remove(__instance.Rider,_mobileDodge);
         }
     }

@@ -16,22 +16,41 @@ public static class Main {
     internal static string ModPath;
     /// <summary>UMM 设置（设置页面里的选项）。</summary>
     internal static Settings ModSettings;
+    // Freeze the ruleset for the whole process. This avoids changing shared blueprints
+    // or granting new resources while an existing campaign is loaded.
+    internal static bool ExpandedPsionicsEnabled { get; private set; } = true;
     /// <summary>TabletopTweaks-Core 的 mod 上下文（本 mod 的前置，新超魔等机制要用它的 API）。</summary>
     internal static QqyxModContext Context;
 
     public static bool Load(UnityModManager.ModEntry modEntry) {
         Log = modEntry.Logger;
         ModPath = modEntry.Path;
+        var harmonyAssembly=typeof(Harmony).Assembly;
+        var harmonyVersion=harmonyAssembly.GetName().Version;
+        Log.Log("[3R] Bound Harmony "+harmonyVersion+" at "+harmonyAssembly.Location);
+        if(StartupChecks.UnsupportedHarmony(harmonyVersion)) {
+            Log.Error("[3R] Harmony 2.0.4 or older cannot inject __runOriginal. Update Unity Mod Manager/Harmony (2.3.6 verified), and remove conflicting old versions; no 3R patches installed.");
+            return false;
+        }
+        var missing=StartupChecks.MissingAssets(ModPath);
+        if(missing.Count>0) {
+            Log.Error("[3R] Incomplete installation. Reinstall the complete ZIP before enabling this mod. Missing or empty assets: "+string.Join(", ",missing));
+            return false;
+        }
         ModSettings = UnityModManager.ModSettings.Load<Settings>(modEntry);
+        ExpandedPsionicsEnabled = ModSettings.EnableExpandedPsionics;
         Context = new QqyxModContext(modEntry);
         modEntry.OnGUI = OnGUI;
         modEntry.OnSaveGUI = OnSaveGUI;
         HarmonyInstance = new Harmony(modEntry.Info.Id);
         try {
             HarmonyInstance.PatchAll(Assembly.GetExecutingAssembly());
-        } catch {
-            HarmonyInstance.UnpatchAll(HarmonyInstance.Id);
-            throw;
+        } catch(Exception ex) {
+            try { HarmonyInstance.UnpatchAll(HarmonyInstance.Id); }
+            catch(Exception cleanup) { Log.Error("[3R] Could not fully remove startup patches: "+cleanup); }
+            Log.Error("[3R] Patch installation failed with Harmony "+harmonyVersion+
+                " ("+harmonyAssembly.Location+"). Harmony 2.3.6 was verified; check mixed/old versions. "+ex);
+            return false;
         }
         return true;
     }
@@ -56,6 +75,13 @@ public static class Main {
         GUILayout.Space(4);
         GUILayout.Label("　改动会在下次启动游戏时生效。");
 
+        GUILayout.Space(8);
+        GUILayout.Label("灵能 —— 可选扩展房规");
+        ModSettings.EnableExpandedPsionics = GUILayout.Toggle(
+            ModSettings.EnableExpandedPsionics, " 扩展灵能（房规强力资源警告）");
+        GUILayout.Label("　启用灵使合书专属神话异能及强化后的十环异能。改动在重启游戏后生效。");
+        if (ModSettings.EnableExpandedPsionics != ExpandedPsionicsEnabled)
+            GUILayout.Label("　设置已更改：重启前仍按当前规则运行。");
         IndependentUiPreferences.DrawSettings(ModSettings);
 
         Psionics.PsionicsEngine.DrawDiagnostics();
@@ -73,6 +99,8 @@ public static class Main {
     [HarmonyPatch(typeof(BlueprintsCache))]
     public static class BlueprintsCaches_Patch {
         private static bool Initialized = false;
+        private static bool PsionBaseReady;
+        private static readonly System.Collections.Generic.List<string> FailedModules=new();
 
         // 用 Priority.Last 而不是 First：
         // 「卷宗表」是把各神术法术表合并出来的，必须等**其他 mod** 先把它们的法术
@@ -105,6 +133,7 @@ public static class Main {
                 ConfigureSafely("神圣超魔", SacredMetamagic.Configure);
                 ConfigureSafely("神圣驱魔师", SacredExorcist.Configure);
                 ConfigureSafely("小物品（遗骨圣徽 / 夜枝）", QqyxItems.Configure);
+                ConfigureSafely("Empowered spellshards", EmpoweredSpellshards.Configure);
                 ConfigureSafely("新物品（大贤者法衣 / 流浪者草鞋 / 流浪者长袍）", NewItems.Configure);
                 ConfigureSafely("传说地点（沃尔吉夫商店）", LegendaryPlacesShop.Configure);
                 ConfigureSafely("蛙神寺（传说地点商品）", FrogGodFane.Configure);
@@ -126,6 +155,9 @@ public static class Main {
                 // ConfigureSafely("冰魅杀手", IceAssassin.Configure);
                 ConfigureSafely("秘火戒指", MysticFireRing.Configure);
                 ConfigureSafely("移位脚镯", AnkletOfTranslocation.Configure);
+                ConfigureSafely("神术施法材料", DivineSpellMaterials.Configure);
+                ConfigureSafely("Augment crystals", Qqyx3RExpansion.Crystals.AugmentCrystalContent.Configure);
+                ConfigureSafely("伙伴项圈", BeastfriendCollar.Configure);
                 ConfigureSafely("猛禽面具", RaptorsMask.Configure);
                 ConfigureSafely("预知戒指", RingOfAnticipation.Configure);
                 ConfigureSafely("新专长（影之刃 / 森林射手 / 突击尖兵）", QqyxFeats.Configure);
@@ -133,6 +165,7 @@ public static class Main {
                 ConfigureSafely("龙之力量", DraconicMight.Configure);
                 ConfigureSafely("信念", Conviction.Configure);
                 ConfigureSafely("箭矢散裂", Arrowsplit.Configure);
+                ConfigureSafely("猎者之眼与鹰眼", Archery3R.Configure);
                 ConfigureSafely("群体信念", ConvictionMass.Configure);
                 ConfigureSafely("瑞雪之歌", Snowsong.Configure);
                 ConfigureSafely("腐囊强化", NecroticEmpowerment.Configure);
@@ -154,6 +187,8 @@ public static class Main {
                 ConfigureSafely("Nine Swords - Extra Careers", NineSwords.MartialClasses.Configure);
                 ConfigureSafely("Nine Swords - Mythic Initiator", NineSwords.MartialMythicInitiator.Configure);
                 ConfigureSafely("Nine Swords - Mythic Dual Stance", NineSwords.MartialMythicDualStance.Configure);
+                ConfigureSafely("UC盗法者", Spellthief.SpellthiefRuntime.Configure);
+                ConfigureSafely("增强晶体", ThreeR.Crystals.CrystalPanel.Attach);
                 ConfigureSafely("Nine Swords - White Raven", () => { NineSwords.WhiteRaven.Configure(); NineSwords.WhiteRavenPanel.Attach(); });
                 ConfigureSafely("Nine Swords - Gear", NineSwords.MartialGear.Configure);
                 ConfigureSafely("Nine Swords - Battle Feats", NineSwords.MartialBattleFeats.Configure);
@@ -167,37 +202,40 @@ public static class Main {
                 ConfigureSafely("拔刀师（进阶职业）", IaijutsuMaster.Configure);
                 // 魂之弓是进阶职业：先建「投掷灵刃」专长，再建职业本体
                 ConfigureSafely("魂之弓（进阶职业）", Soulbow.Configure);
-                ConfigureSafely("灵能核心引擎", Psionics.PsionicsEngine.Configure);
-                ConfigureSafely("心灵术士异能", Psionics.PsionPowers.Configure);
+                PsionBaseReady = ConfigureSafely("灵能核心引擎", Psionics.PsionicsEngine.Configure);
+                if(PsionBaseReady) PsionBaseReady = ConfigureSafely("心灵术士异能", Psionics.PsionPowers.Configure) && Psionics.PsionPowers.Ready;
+                else FailedModules.Add("心灵术士异能 (missing engine prerequisite)");
 #if QQYX_TRAINING_DUMMY
                 ConfigureSafely("测试假人", TrainingDummy.Configure);
 #endif
-                ConfigureSafely("M3 首批异能", Psionics.PsionM3.Configure);
-                ConfigureSafely("M3 一级减速与士气", Psionics.PsionM3General.Configure);
-                ConfigureSafely("M3 一级预知与皮肤增厚", Psionics.PsionL1Buffs.Configure);
-                ConfigureSafely("M3 一级操控物体", Psionics.PsionL1Control.Configure);
-                ConfigureSafely("M3 一级星质构装体", Psionics.PsionL1Astral.Configure);
-                ConfigureSafely("M3 一级灵能魅惑", Psionics.PsionL1Charm.Configure);
-                ConfigureSafely("PsionL2Buffs", Psionics.PsionL2Buffs.Configure);
-                ConfigureSafely("PsionL2Attack", Psionics.PsionL2Attack.Configure);
-                ConfigureSafely("PsionL2Mental", Psionics.PsionL2Mental.Configure);
-                ConfigureSafely("PsionL2Multi", Psionics.PsionL2Multi.Configure);
-                ConfigureSafely("PsionL2Utility", Psionics.PsionL2Utility.Configure);
-                ConfigureSafely("PsionL2BrainLock", Psionics.PsionL2BrainLock.Configure);
-                ConfigureSafely("PsionL4Utility", Psionics.PsionL4Utility.Configure);
-                ConfigureSafely("PsionL4Attack", Psionics.PsionL4Attack.Configure);
-                ConfigureSafely("PsionL4Buffs", Psionics.PsionL4Buffs.Configure);
-                ConfigureSafely("PsionL4Control", Psionics.PsionL4Control.Configure);
-                ConfigureSafely("PsionL4Mindwipe", Psionics.PsionL4Mindwipe.Configure);
-                ConfigureSafely("PsionL4DeathUrge", Psionics.PsionL4DeathUrge.Configure);
-                ConfigureSafely("PsionL4EmpathicFeedback", Psionics.PsionL4EmpathicFeedback.Configure);
-                ConfigureSafely("PsionL3HeavyEarth", Psionics.PsionL3HeavyEarth.Configure);
-                ConfigureSafely("PsionL4Backfill", Psionics.PsionL4Backfill.Configure);
+                ConfigurePsion("M3 首批异能", Psionics.PsionM3.Configure);
+                ConfigurePsion("M3 一级减速与士气", Psionics.PsionM3General.Configure);
+                ConfigurePsion("M3 一级预知与皮肤增厚", Psionics.PsionL1Buffs.Configure);
+                ConfigurePsion("M3 一级操控物体", Psionics.PsionL1Control.Configure);
+                ConfigurePsion("M3 一级星质构装体", Psionics.PsionL1Astral.Configure);
+                ConfigurePsion("M3 一级灵能魅惑", Psionics.PsionL1Charm.Configure);
+                ConfigurePsion("PsionL2Buffs", Psionics.PsionL2Buffs.Configure);
+                ConfigurePsion("PsionL2Attack", Psionics.PsionL2Attack.Configure);
+                ConfigurePsion("PsionL2Mental", Psionics.PsionL2Mental.Configure);
+                ConfigurePsion("PsionL2Multi", Psionics.PsionL2Multi.Configure);
+                ConfigurePsion("PsionL2Utility", Psionics.PsionL2Utility.Configure);
+                ConfigurePsion("PsionL2BrainLock", Psionics.PsionL2BrainLock.Configure);
+                ConfigurePsion("PsionL4Utility", Psionics.PsionL4Utility.Configure);
+                ConfigurePsion("PsionL4Attack", Psionics.PsionL4Attack.Configure);
+                ConfigurePsion("PsionL4Buffs", Psionics.PsionL4Buffs.Configure);
+                ConfigurePsion("PsionL4Control", Psionics.PsionL4Control.Configure);
+                ConfigurePsion("PsionL4Mindwipe", Psionics.PsionL4Mindwipe.Configure);
+                ConfigurePsion("PsionL4DeathUrge", Psionics.PsionL4DeathUrge.Configure);
+                ConfigurePsion("PsionL4EmpathicFeedback", Psionics.PsionL4EmpathicFeedback.Configure);
+                ConfigurePsion("PsionL3HeavyEarth", Psionics.PsionL3HeavyEarth.Configure);
+                ConfigurePsion("PsionL4Backfill", Psionics.PsionL4Backfill.Configure);
 #if QQYX_3R_112
                 ConfigureSafely("反应法术", Reactions.ReactionSpells.Configure);
                 ConfigureSafely("高等镜影术", Reactions.ReactionGreaterMirrorImage.Configure);
                 ConfigureSafely("阴影斗篷", Reactions.ReactionShadowCloak.Configure);
                 ConfigureSafely("Counterspell and Battlemagic Perception", Counterspells.CounterspellContent.Configure);
+                ConfigureSafely("Illumian", Illumian.IllumianRace.Configure);
+                ConfigureSafely("Runestaff of Power", RunestaffOfPower.Configure);
                 ConfigureSafely("Ring of Spell-Battle", Reactions.ReactionSpellBattleRing.Configure);
                 ConfigureSafely("Belt of Battle", BeltOfBattle.Configure);
                 ConfigureSafely("3R Bardic feats", Bardic3R.ThreeRBardic.Configure);
@@ -209,44 +247,47 @@ public static class Main {
                 ConfigureSafely("3R Polymorph", Polymorph3R.ThreeRPolymorphSpells.Configure);
                 ConfigureSafely("3R Transfer Forms", Polymorph3R.ThreeRShapeRuntime.ConfigureTransfer);
 #endif
-                ConfigureSafely("M3 一级目录校验", Psionics.PsionLearning.VerifyFirstRankRegistration);
-                ConfigureSafely("PsionL3Attack", Psionics.PsionL3Attack.Configure);
-                ConfigureSafely("PsionL3Buffs", Psionics.PsionL3Buffs.Configure);
-                ConfigureSafely("PsionL3Control", Psionics.PsionL3Control.Configure);
-                ConfigureSafely("PsionL3EnergyFields", Psionics.PsionL3EnergyFields.Configure);
-                ConfigureSafely("PsionL3Transfer", Psionics.PsionL3Transfer.Configure);
-                ConfigureSafely("PsionL3Hustle", Psionics.PsionL3Hustle.Configure);
-                ConfigureSafely("PsionL3TimeHop", Psionics.PsionL3TimeHop.Configure);
-                ConfigureSafely("M3 二环目录校验", Psionics.PsionLearning.VerifySecondRankRegistration);
-                ConfigureSafely("M3 三环目录校验", Psionics.PsionLearning.VerifyThirdRankRegistration);
-                ConfigureSafely("PsionL5", Psionics.PsionL5.Configure);
-                ConfigureSafely("PsionL5Body", Psionics.PsionL5Body.Configure);
-                ConfigureSafely("PsionL5Break", Psionics.PsionL5Break.Configure);
-                ConfigureSafely("PsionL5Delayed", Psionics.PsionL5Delayed.Configure);
-                ConfigureSafely("PsionL5Feedback", Psionics.PsionL5Feedback.Configure);
-                ConfigureSafely("PsionL5Current", Psionics.PsionL5Current.Configure);
-                ConfigureSafely("PsionL5Shambler", Psionics.PsionL5Shambler.Configure);
-                ConfigureSafely("PsionL5Buffer", Psionics.PsionL5Buffer.Configure);
-                ConfigureSafely("PsionL5Catalog", Psionics.PsionL5.VerifyRegistration);
+                ConfigurePsion("M3 一级目录校验", Psionics.PsionLearning.VerifyFirstRankRegistration);
+                ConfigurePsion("PsionL3Attack", Psionics.PsionL3Attack.Configure);
+                ConfigurePsion("PsionL3Buffs", Psionics.PsionL3Buffs.Configure);
+                ConfigurePsion("PsionL3Control", Psionics.PsionL3Control.Configure);
+                ConfigurePsion("PsionL3EnergyFields", Psionics.PsionL3EnergyFields.Configure);
+                ConfigurePsion("PsionL3Transfer", Psionics.PsionL3Transfer.Configure);
+                ConfigurePsion("PsionL3Hustle", Psionics.PsionL3Hustle.Configure);
+                ConfigurePsion("PsionL3TimeHop", Psionics.PsionL3TimeHop.Configure);
+                ConfigurePsion("M3 二环目录校验", Psionics.PsionLearning.VerifySecondRankRegistration);
+                ConfigurePsion("M3 三环目录校验", Psionics.PsionLearning.VerifyThirdRankRegistration);
+                ConfigurePsion("PsionL5", Psionics.PsionL5.Configure);
+                ConfigurePsion("PsionL5Body", Psionics.PsionL5Body.Configure);
+                ConfigurePsion("PsionL5Break", Psionics.PsionL5Break.Configure);
+                ConfigurePsion("PsionL5Delayed", Psionics.PsionL5Delayed.Configure);
+                ConfigurePsion("PsionL5Feedback", Psionics.PsionL5Feedback.Configure);
+                ConfigurePsion("PsionL5Current", Psionics.PsionL5Current.Configure);
+                ConfigurePsion("PsionL5Shambler", Psionics.PsionL5Shambler.Configure);
+                ConfigurePsion("PsionL5Buffer", Psionics.PsionL5Buffer.Configure);
+                ConfigurePsion("PsionL5Catalog", Psionics.PsionL5.VerifyRegistration);
 #if QQYX_TRAINING_DUMMY
                 if (Psionics.PsionicsEngine.DiagnosticsEnabled)
-                    ConfigureSafely("PsionL5StandardProbe", Psionics.PsionL5StandardProbe.Configure);
+                    ConfigurePsion("PsionL5StandardProbe", Psionics.PsionL5StandardProbe.Configure);
 #endif
-                ConfigureSafely("PsionLHigh", Psionics.PsionLHigh.Configure);
+                ConfigurePsion("PsionLHigh", Psionics.PsionLHigh.Configure);
 #if QQYX_3R_112
                 ConfigureSafely("Arcane Time Stop", ArcaneTimeStop.Configure);
 #endif
-                ConfigureSafely("PsionKalashtarRace", Psionics.PsionKalashtarRace.Configure);
-                ConfigureSafely("PsionPowerLink", Psionics.PsionPowerLink.Configure);
-                ConfigureSafely("PsionSkins", Psionics.PsionSkins.Configure);
-                ConfigureSafely("PsionM4Feats", Psionics.PsionM4Feats.Configure);
-                ConfigureSafely("PsionMythicFeats", Psionics.PsionMythicFeats.Configure);
-                ConfigureSafely("PsionL4Catalog", Psionics.PsionLearning.VerifyFourthRankRegistration);
-                ConfigureSafely("心灵术士", Psionics.PsionClass.Configure);
-                ConfigureSafely("PsionAzataMerge", Psionics.PsionAzataMerge.Configure);
-                ConfigureSafely("PsionMythicAbilities", Psionics.PsionMythicAbilities.Configure);
+                ConfigurePsion("PsionKalashtarRace", Psionics.PsionKalashtarRace.Configure);
+                ConfigurePsion("PsionPowerLink", Psionics.PsionPowerLink.Configure);
+                ConfigurePsion("PsionSkins", Psionics.PsionSkins.Configure);
+                ConfigurePsion("PsionM4Feats", Psionics.PsionM4Feats.Configure);
+                ConfigurePsion("PsionMythicFeats", Psionics.PsionMythicFeats.Configure);
+                ConfigurePsion("PsionL4Catalog", Psionics.PsionLearning.VerifyFourthRankRegistration);
+                PsionBaseReady = ConfigurePsion("心灵术士", Psionics.PsionClass.Configure) && Psionics.PsionClass.Ready;
+                ConfigurePsion("灵奥法师", Cerebremancer.Configure);
+                ConfigurePsion("灵能秘术", Psionics.Psiotheurgist.Configure);
+                ConfigurePsion("PsionAzataMerge", Psionics.PsionAzataMerge.Configure);
+                ConfigurePsion("PsionAzataMythicBook", Psionics.PsionAzataMythicBook.Configure);
+                ConfigurePsion("PsionMythicAbilities", Psionics.PsionMythicAbilities.Configure);
 #if QQYX_3R_112
-                ConfigureSafely("Bubble Buffs psionic compatibility", Psionics.PsionicAutoBuffBubble.Configure);
+                ConfigurePsion("Bubble Buffs psionic compatibility", Psionics.PsionicAutoBuffBubble.Configure);
 #endif
 
                 // ⚠ 缺陷必须放在**所有专长注册之后**：它会把
@@ -269,16 +310,26 @@ public static class Main {
 #endif
 
             } catch (Exception e) {
-                Log.Log(string.Concat("Failed to initialize.", e));
+                Log.Error(string.Concat("Failed to initialize.", e));
+            } finally {
+                if(FailedModules.Count>0) Log.Error("[3R] Initialization incomplete; failed/skipped modules: "+string.Join(", ",FailedModules)+". Do not retry on partially registered blueprints; restart after fixing installation.");
             }
         }
 
-        /// <summary>单独注册一个内容；失败只写日志，不影响其他内容。</summary>
-        private static void ConfigureSafely(string name, Action configure) {
+        private static bool ConfigurePsion(string name, Action configure) {
+            if(PsionBaseReady) return ConfigureSafely(name,configure);
+            FailedModules.Add(name+" (missing psion prerequisite)");
+            return false;
+        }
+
+        /// <summary>单独注册一个内容，且记录失败。不得重复注册已有的部分蓝图。</summary>
+        private static bool ConfigureSafely(string name, Action configure) {
             try {
-                configure();
+                configure(); return true;
             } catch (Exception e) {
-                Log.Log(string.Concat("注册「", name, "」失败：", e.ToString()));
+                FailedModules.Add(name);
+                Log.Error(string.Concat("注册「", name, "」失败：", e.ToString()));
+                return false;
             }
         }
     }

@@ -441,7 +441,7 @@ internal static class PsionL1Astral {
 
 public sealed class PsionAstralPointRestriction : BlueprintComponent, IAbilityTargetRestriction {
     public bool IsTargetRestrictionPassed(UnitEntityData caster, TargetWrapper target) {
-        int ml = PsionClass.ManifestingLevel(caster);
+        int ml = Psiotheurgist.PowerML(caster, PsionL1Astral.Id);
         // Radius uses the frozen tier at actual queue validation; the stock
         // CanTarget also runs later and must not consult mutable UI selections.
         return PsionL1Astral.TryPlacement(caster, target, ml, 1, out _, checkOccupation: false);

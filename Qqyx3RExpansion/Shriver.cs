@@ -66,7 +66,7 @@ internal static class Shriver {
     };
 
     // ---------- 5 个快速医疗 buff（1 / 2 / 3 / 5 / 10）----------
-    private static readonly string[] FastHealingGuids = {
+    internal static readonly string[] FastHealingGuids = {
         "a13c3ff4f7434486b3268742c9f20395",
         "9dfe5ab516924d3b8124c4e2dd1fb46e",
         "2b42a148fd7d4eeca74e0c3150708af9",

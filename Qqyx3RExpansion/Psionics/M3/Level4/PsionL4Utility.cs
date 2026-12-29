@@ -62,7 +62,7 @@ internal static class PsionL4Utility {
     internal static int FormCount => ThreeRShapeRuntime.ManifestForms.Length;
     internal static bool FormVisible(UnitEntityData unit,int index) =>
         SharedForm(index) is { } form && ThreeRTransferForms.CanSee(unit,form);
-    internal static int FormCap(UnitEntityData unit) => unit==null ? 0 : Math.Min(15,PsionClass.ManifestingLevel(unit));
+    internal static int FormCap(UnitEntityData unit) => unit==null ? 0 : Math.Min(15,Psiotheurgist.PowerML(unit,Morph));
     internal static bool FormUnlocked(UnitEntityData unit,int index) =>
         SharedForm(index) is { } form && FormVisible(unit,index) && form.HD<=FormCap(unit);
     internal static int FormHitDice(int index) => SharedForm(index)?.HD ?? int.MaxValue;
@@ -326,7 +326,8 @@ internal static class PsionL4Utility {
             var id = PsionicAbilityAdapter.Mark(abilityData)?.PowerId;
             if (id is not (Door or Anchor or Dismissal) || abilityData.Caster?.Unit is not { } caster) return;
             int ml = PsionicHarmonyPatches.TryGetCommandPlan(abilityData, out var plan)
-                ? plan.Source.ManifesterLevel : PsionClass.ManifestingLevel(caster)+PsionM4CastSettings.BonusMl(caster,id);
+                ? plan.Source.ManifesterLevel : PsionClass.ManifestingLevel(caster)+PsionM4CastSettings.BonusMl(caster,id)
+                    +(abilityData.SourceItem==null ? Psiotheurgist.BonusForPower(caster,id) : 0);
             __result = (id == Door ? 400 + 40 * ml : id == Anchor ? 100 + 10 * ml : 25 + 5 * (ml / 2)).Feet();
         }
     }
@@ -400,7 +401,7 @@ internal static class PsionL4Utility {
 public sealed class PsionL4UtilityRestriction : BlueprintComponent, IAbilityTargetRestriction {
     public string Power;
     public bool IsTargetRestrictionPassed(UnitEntityData caster, TargetWrapper target) =>
-        caster != null && PsionL4Utility.Validate(Power, caster, target, PsionClass.ManifestingLevel(caster), PsionL4Utility.Choice(caster, Power).MenuOption);
+        caster != null && PsionL4Utility.Validate(Power, caster, target, Psiotheurgist.PowerML(caster,Power), PsionL4Utility.Choice(caster, Power).MenuOption);
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster, TargetWrapper target) => Power switch {
         PsionL4Utility.Door => PsionClass.Text("Choose legal ground without an active anchor; dismount before transport.", "请选择合法地面。若被次元锚锁定或正在骑乘，不能传送。"),
         PsionL4Utility.Dismissal => PsionClass.Text("Choose a nonessential hostile extraplanar creature in range.", "请选择射程内不受剧情保护的敌对异界生物。"),

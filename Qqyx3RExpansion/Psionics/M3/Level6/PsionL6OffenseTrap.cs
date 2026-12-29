@@ -110,6 +110,7 @@ public sealed class PsionL6TrapSpawn:ContextAction {
             || !PsionicHarmonyPatches.TryGetPlan(cast,out var plan) || plan.Power.Id!=PsionL6Offense.Trap
             || !PsionL6Offense.ValidTarget(plan,caster,Target)) return;
         var point=Target.Point;
+        PsionM4Bolster.Stamp(Context,plan.Bolstered);
         var area=AreaEffectsController.Spawn(Context,PsionL6Offense.Traps[Index],new TargetWrapper(point),
             TimeSpan.FromSeconds(6d*plan.Source.ManifesterLevel));
         if(area==null) return;
@@ -123,7 +124,7 @@ public sealed class PsionL6TrapSpawn:ContextAction {
                 kind==PsionEnergy.Cold?SavingThrowType.Fortitude:SavingThrowType.Reflex,ctx.Params.DC){Reason=ctx});
             using(ContextData<SavingThrowData>.Request().Setup(save))
             using(ctx.GetDataScope(unit))
-                PsionL4Attack.Deal(PsionL4Attack.EnergyType(kind),dice,DiceType.D6,bonus,true,true,ctx);
+                PsionL4Attack.Deal(PsionL4Attack.EnergyType(kind),dice,DiceType.D6,bonus+PsionM4Bolster.Flat(ctx,plan.Bolstered,dice),true,true,ctx);
         }
     }
 }
@@ -158,7 +159,7 @@ public sealed class PsionL6TrapArea:AbilityAreaEffectLogic {
                 break;
             case PsionEnergy.Fire:
                 if(PsionL4Attack.Living(unit))
-                    unit.Parts.Ensure<PsionL6FireSubdual>().Add(ctx.TriggerRule(new RuleRollDice(ctx.MaybeCaster,new DiceFormula(1,DiceType.D6))).Result);
+                    unit.Parts.Ensure<PsionL6FireSubdual>().Add(ctx.TriggerRule(new RuleRollDice(ctx.MaybeCaster,new DiceFormula(1,DiceType.D6))).Result+PsionM4Bolster.Flat(ctx,PsionM4Bolster.Saved(ctx),1));
                 break;
             default:
                 if(ctx.TriggerRule(new RuleSavingThrow(unit,SavingThrowType.Fortitude,ctx.Params.DC){Reason=ctx}).IsPassed) return;
@@ -211,10 +212,14 @@ public sealed class PsionL6FireSubdual:UnitPart,IUnitLifeStateChanged {
             }
         }
     }
+    // Use the native post-resistance value, not the lethal-damage cap.
+    internal static int MagicalRecoveryPoints(RuleHealDamage rule,bool ran) =>
+        ran && !rule.IsFake && !rule.Interrupted ? Math.Max(0,rule.ValueWithoutReduction) : 0;
     [HarmonyPatch(typeof(RuleHealDamage),nameof(RuleHealDamage.OnTrigger))]
     private static class MagicalRecovery {
-        private static void Postfix(RuleHealDamage __instance) {
-            if(__instance.Value>0) __instance.Target?.Get<PsionL6FireSubdual>()?.Recover(__instance.Value);
+        private static void Postfix(RuleHealDamage __instance, bool __runOriginal) {
+            int points=MagicalRecoveryPoints(__instance,__runOriginal);
+            if(points>0) __instance.Target?.Get<PsionL6FireSubdual>()?.Recover(points);
         }
     }
     private static bool OwnThreshold(UnitEntityData unit) =>

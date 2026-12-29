@@ -293,13 +293,13 @@ internal static class ShadowHandContent {
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Start))]
     static class Start {
         static void Postfix(TurnController __instance){
-            if(WhiteRaven.IsTb&&!Reactions.ReactionRuntime.IsControlTurn(__instance)){WhiteRavenRules.Remove(__instance.Rider,flat);WhiteRavenRules.Remove(__instance.Rider,childCover);if(__instance.Rider!=null)ChildWalks.Remove(__instance.Rider);}
+            if(WhiteRaven.IsTb&&Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance)){WhiteRavenRules.Remove(__instance.Rider,flat);WhiteRavenRules.Remove(__instance.Rider,childCover);if(__instance.Rider!=null)ChildWalks.Remove(__instance.Rider);}
         }
     }
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.End))]
     static class End {
-        static void Prefix(TurnController __instance,out UnitEntityData __state)=>__state=WhiteRaven.IsTb&&!Reactions.ReactionRuntime.IsControlTurn(__instance)?__instance.Rider:null;
-        static void Postfix(UnitEntityData __state){WhiteRavenRules.Remove(__state,cloak);}
+        static void Prefix(TurnController __instance,out UnitEntityData __state)=>__state=WhiteRaven.IsTb&&Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance)?__instance.Rider:null;
+        static void Postfix(UnitEntityData __state,bool __runOriginal){if(__runOriginal)WhiteRavenRules.Remove(__state,cloak);}
     }
 }
 

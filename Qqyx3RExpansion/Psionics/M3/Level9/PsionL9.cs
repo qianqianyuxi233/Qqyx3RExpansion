@@ -198,7 +198,7 @@ internal static class PsionL9 {
         try {
             new ContextActionDealDamage {
                 DamageType = new DamageTypeDescription { Type = DamageType.Direct },
-                Value = new ContextDiceValue { DiceType = DiceType.D6, DiceCountValue = dice },
+                Value = new ContextDiceValue { DiceType = DiceType.D6, DiceCountValue = dice, BonusValue = 0 },
                 WriteResultToSharedValue = true, ResultSharedValue = AbilitySharedValue.Damage,
                 HalfIfSaved = halve, IsAoE = area, DisableSneakDamage = true,
             }.RunAction();
@@ -213,7 +213,7 @@ internal static class PsionL9 {
             AttackType = AttackType.RangedTouch, DoNotProvokeAttacksOfOpportunity = true,
         });
         roll.ConsumeMirrorImageIfNecessary();
-        if (roll.IsHit) context.TriggerRule(new RuleDealDamage(caster, target, new DirectDamage(new DiceFormula(8, DiceType.D6))) {
+        if (roll.IsHit) context.TriggerRule(new RuleDealDamage(caster, target, new DirectDamage(new DiceFormula(8, DiceType.D6),PsionM4Bolster.Extra(context,8))) {
             DisableSneakDamage = true, DisablePrecisionDamage = true,
         });
     }
@@ -263,7 +263,7 @@ public sealed class PsionL9Target : BlueprintComponent, IAbilityTargetRestrictio
         if (caster == null) return false;
         var selected = PsionicHarmonyPatches.TryGetFrozenChoice(caster, Power, out var frozen)
             ? frozen : PsionAugmentMenu.Selection(caster, Power);
-        return PsionL9.Eligible(Power, caster, target, PsionClass.ManifestingLevel(caster), selected.Extra);
+        return PsionL9.Eligible(Power, caster, target, Psiotheurgist.PowerML(caster,Power), selected.Extra);
     }
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster, TargetWrapper target) =>
         PsionClass.Text("Choose an eligible target within range and the power's limits.", "请选择射程内且符合异能限制的目标。");
@@ -372,7 +372,7 @@ public sealed class PsionL9TornadoEffect : AbilityApplyEffect {
             // Their error reporter uses BlueprintOwner.AssetGuid and can mask the actual fault.
             var save = context.TriggerRule(new RuleSavingThrow(unit, SavingThrowType.Reflex, plan.DifficultyClass));
             if (!save.IsPassed || !save.Evasion) {
-                var damage = new DamageBundle(new BaseDamage[] { new DirectDamage(new DiceFormula(plan.Effect.DamageDice, DiceType.D6)) }) {
+                var damage = new DamageBundle(new BaseDamage[] { new DirectDamage(new DiceFormula(plan.Effect.DamageDice, DiceType.D6),PsionM4Bolster.Flat(context,plan.Bolstered,plan.Effect.DamageDice)) }) {
                     IsAoE = true,
                 };
                 context.TriggerRule(new RuleDealDamage(caster, unit, damage) {

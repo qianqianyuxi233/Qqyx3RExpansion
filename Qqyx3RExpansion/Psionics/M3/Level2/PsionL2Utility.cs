@@ -183,7 +183,7 @@ internal static class PsionL2Utility {
 
 public sealed class PsionDimensionSwapRestriction : BlueprintComponent, IAbilityTargetRestriction {
     public bool IsTargetRestrictionPassed(UnitEntityData caster, TargetWrapper target) =>
-        PsionL2Utility.ValidateSwapUnit(caster, target?.Unit, PsionClass.ManifestingLevel(caster),
+        PsionL2Utility.ValidateSwapUnit(caster, target?.Unit, Psiotheurgist.PowerML(caster,PsionL2Choices.Swap),
             PsionM3General.SelectedExtra(caster, PsionL2Utility.Swap));
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster, TargetWrapper target) =>
         PsionClass.Text("Choose a visible ally in range and within the size limit; dismount first.",

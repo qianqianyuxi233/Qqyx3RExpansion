@@ -165,9 +165,9 @@ public sealed class PsionL1CharmBreak : UnitFactComponentDelegate,
 
     // Break even on a missed weapon attack. Damage catches harmful splash and other non-attack effects.
     public void OnEventAboutToTrigger(RuleAttackRoll evt) { }
-    public void OnEventDidTrigger(RuleAttackRoll evt) => Break(evt.Initiator);
+    public void OnEventDidTrigger(RuleAttackRoll evt) { if (!evt.IsFake) Break(evt.Initiator); }
     public void OnEventAboutToTrigger(RuleDealDamage evt) { }
-    public void OnEventDidTrigger(RuleDealDamage evt) { if (evt.Result > 0) Break(evt.Initiator); }
+    public void OnEventDidTrigger(RuleDealDamage evt) { if (!evt.IsFake && evt.Result > 0) Break(evt.Initiator); }
 }
 
 [HarmonyPatch(typeof(RuleCastSpell), nameof(RuleCastSpell.OnTrigger))]

@@ -132,7 +132,7 @@ public sealed class QqyxL5CurrentContinue:ContextAction {
 public sealed class QqyxL5CurrentState:UnitPart,ITurnBasedUnitTurnEndedHandler,IGlobalSubscriber {
     [JsonProperty] private string instance,area;
     [JsonProperty] private int ml,dc,dice,round,secondary;
-    [JsonProperty] private bool paid,tb;
+    [JsonProperty] private bool paid,tb,bolstered;
     [JsonProperty] private TimeSpan next;
     [JsonProperty] private PsionEnergy energy;
     [JsonProperty] private List<UnitReference> picks=new();
@@ -144,7 +144,7 @@ public sealed class QqyxL5CurrentState:UnitPart,ITurnBasedUnitTurnEndedHandler,I
         (tb?!paid:Now>=next && Now<next+TimeSpan.FromSeconds(7));
     internal void Start(Buff buff,ManifestPlan p,IReadOnlyList<UnitEntityData> selected,PsionEnergy type) {
         instance=buff.UniqueId; area=PsionL2BrainLock.Area;ml=p.Source.ManifesterLevel;dc=p.DifficultyClass;
-        secondary=1+p.MenuOption;dice=p.Effect.DamageDice-4*p.MenuOption;energy=type;
+        bolstered=p.Bolstered; secondary=1+p.MenuOption;dice=p.Effect.DamageDice-4*p.MenuOption;energy=type;
         picks=selected.Select(x=>new UnitReference(x)).ToList();penetrated.Clear();
         round=0;paid=false;tb=CombatController.IsInTurnBasedCombat(); Pulse();
     }
@@ -194,7 +194,7 @@ public sealed class QqyxL5CurrentState:UnitPart,ITurnBasedUnitTurnEndedHandler,I
         var check=c.TriggerRule(new RuleSavingThrow(target,energy==PsionEnergy.Cold?SavingThrowType.Fortitude:SavingThrowType.Reflex,dc){Reason=c});
         if(check.IsPassed&&check.Evasion)return 0;
         var kind=PsionL4Attack.EnergyType(energy).Energy;
-        return c.TriggerRule(new RuleDealDamage(Owner,target,new EnergyDamage(new DiceFormula(count,count==0?DiceType.Zero:DiceType.D6),bonus,kind)){
+        return c.TriggerRule(new RuleDealDamage(Owner,target,new EnergyDamage(new DiceFormula(count,count==0?DiceType.Zero:DiceType.D6),bonus+PsionM4Bolster.Flat(c,bolstered,count),kind)){
             SourceAbility=c.SourceAbility,HalfBecauseSavingThrow=check.IsPassed||check.ImprovedEvasion,DisableSneakDamage=true,
         }).Result;
     }

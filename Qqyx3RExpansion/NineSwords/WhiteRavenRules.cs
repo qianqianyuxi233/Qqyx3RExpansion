@@ -54,7 +54,7 @@ internal static class WhiteRavenRules {
     internal static bool RecoveryTurn(UnitEntityData u) =>
         u?.IsInCombat==true && (!WhiteRaven.IsTb ||
             Game.Instance?.TurnBasedCombatController?.CurrentTurn is {} turn &&
-            !Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(turn) &&
+            Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(turn) &&
             (turn.Rider==u || turn.Mount==u) && (turn.IsActing || turn.CanEndTurn()));
     internal static bool CanRecover(UnitEntityData u) =>
         !LastUse.TryGetValue(u,out var m) || !m.Used || (WhiteRaven.IsTb ?
@@ -346,8 +346,9 @@ internal static class WhiteRavenRules {
     }
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class Round {
-        static void Postfix(TurnController __instance) {
-            if(!WhiteRaven.Available || Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance))return;
+        static void Postfix(TurnController __instance,bool __runOriginal) {
+            if(!__runOriginal)return;
+            if(!WhiteRaven.Available || !Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance))return;
             Remove(__instance.Rider,WhiteRaven.FlatFooted);
             // Vanilla constructs a new controller per normal turn; the same controller
             // can be prepared again after a move-only transition. Do not reopen recovery

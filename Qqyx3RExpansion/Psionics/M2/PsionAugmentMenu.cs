@@ -15,7 +15,7 @@ internal static class PsionAugmentMenu {
         || id is "recall-agony" or "swarm-of-crystals" or "ego-whip" or "energy-stun" or "foresee-danger" or "psionic-repair-damage";
 
     internal static int Budget(UnitEntityData unit, UnitPartPsionicPool pool,string powerId=null) =>
-        PsionicManifesting.LinkBudget(PsionClass.ManifestingLevel(unit)+PsionM4CastSettings.BonusMl(unit,powerId),
+        PsionicManifesting.LinkBudget(Psiotheurgist.PowerML(unit,powerId)+PsionM4CastSettings.BonusMl(unit,powerId),
             pool.Available,PsionM4CastSettings.ExtraCost(unit,powerId),pool.AvailableLinks,PsionLearning.BaseCostFor(powerId));
 
     internal static int MaximumExtra(UnitEntityData unit, UnitPartPsionicPool pool, PsionLearning.Power power) {
@@ -24,6 +24,7 @@ internal static class PsionAugmentMenu {
         if (power.Id == PsionLevelOneChoices.Construct)
             limit = Math.Min(limit, PsionLevelOneChoices.ConstructMaximumExtra);
         limit = Math.Min(limit, PsionL2Choices.Cap(power.Id));
+        if (power.Id==PsionAzataMythicBook.Time) return PsionAzataTimeActions.FloorExtra(limit);
         if (power.Step<=0) return 0;
         int highest=Math.Max(0,limit/power.Step)*power.Step;
         // A larger shared PP budget does not override a power's own tier rules.
@@ -54,9 +55,10 @@ internal static class PsionAugmentMenu {
             return new PsionicCastOptions(PsionLevelOneChoices.CharmExtra(menu), menu);
         choices.Steps.TryGetValue(powerId, out int stored);
         if (ExactCost(powerId)) return new PsionicCastOptions(stored, menu);
-        var power = PsionLearning.Catalog.FirstOrDefault(p => p.Id == powerId);
+        var power = PsionLearning.AllPowers.FirstOrDefault(p => p.Id == powerId);
         var pool = unit.Get<UnitPartPsionicPool>();
-        return new PsionicCastOptions(power != null && pool != null ? Math.Min(stored, MaximumExtra(unit, pool, power)) : 0);
+        int clamped=power != null && pool != null ? Math.Min(stored, MaximumExtra(unit, pool, power)) : 0;
+        return new PsionicCastOptions(powerId==PsionAzataMythicBook.Time?PsionAzataTimeActions.FloorExtra(clamped):clamped);
     }
 
 #if QQYX_3R_112
@@ -74,10 +76,10 @@ internal static class PsionAugmentMenu {
         var old=Selection(unit,power.Id);
         var next=PsionL4Choices.Nudge(power.Id,old,axis,direction);
         if(!PsionL4Choices.Accepts(power.Id,next)) return false;
-        if(power.Id=="time-hop-mass" && next.MenuOption>=PsionClass.ManifestingLevel(unit))return false;
-        if(power.Id==PsionL5Feedback.Id && !PsionL5Feedback.Valid(unit,PsionClass.ManifestingLevel(unit),next.MenuOption,true)) return false;
+        if(power.Id=="time-hop-mass" && next.MenuOption>=Psiotheurgist.PowerML(unit,power.Id))return false;
+        if(power.Id==PsionL5Feedback.Id && !PsionL5Feedback.Valid(unit,Psiotheurgist.PowerML(unit,power.Id),next.MenuOption,true)) return false;
         if(power.Id==PsionL4Choices.Planar && !PsionL4Buffs.ValidPlanar(unit,next.MenuOption)) return false;
-        if(power.Id==PsionL4Choices.Morph && direction>0 && PsionL4Utility.FormHitDice(next.MenuOption)>Math.Min(15,PsionClass.ManifestingLevel(unit))) return false;
+        if(power.Id==PsionL4Choices.Morph && direction>0 && PsionL4Utility.FormHitDice(next.MenuOption)>Math.Min(15,Psiotheurgist.PowerML(unit,power.Id))) return false;
         return next.Extra<=old.Extra || power.Cost+next.Extra<=Budget(unit,pool,power.Id);
     }
 
@@ -103,7 +105,7 @@ internal static class PsionAugmentMenu {
         if (!CanAdjust(unit, pool, power, direction)) return;
         var settings = Choices.GetOrCreateValue(unit);
         var prior = Selection(unit, power.Id);
-        int extra = prior.Extra + Math.Sign(direction) * power.Step;
+        int extra = power.Id==PsionAzataMythicBook.Time ? PsionAzataTimeActions.AdjustExtra(prior.Extra,direction) : prior.Extra + Math.Sign(direction) * power.Step;
         if (power.Id == PsionLevelOneChoices.Construct) {
             int tier = PsionAstralMenu.Tier(extra + 1);
             int oldTier = PsionAstralMenu.Tier(prior.Extra + 1);

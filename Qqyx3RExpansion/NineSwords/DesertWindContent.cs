@@ -214,7 +214,7 @@ internal static class DesertWindContent {
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class PhoenixOrigin {
         static void Prefix(TurnController __instance) {
-            if(__instance.Rider==null || Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance))return;
+            if(__instance.Rider==null || !Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance))return;
             PhoenixRounds.Remove(__instance);
             PhoenixRounds.Add(__instance,new PhoenixTurn {Start=__instance.Rider.Position});
         }
@@ -329,8 +329,9 @@ internal static class DesertWindContent {
     }
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.End))]
     private static class EndBlade {
-        static void Postfix(TurnController __instance) {
-            if(!WhiteRaven.IsTb || Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(__instance))return;
+        static void Postfix(TurnController __instance,bool __runOriginal) {
+            if(!__runOriginal)return;
+            if(!WhiteRaven.IsTb || !Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance))return;
             WhiteRavenRules.Remove(__instance.Rider,searing);WhiteRavenRules.Remove(__instance.Rider,inferno);WhiteRavenRules.Remove(__instance.Rider,flashing);WhiteRavenRules.Remove(__instance.Rider,brand);
         }
     }

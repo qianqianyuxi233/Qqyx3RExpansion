@@ -14,7 +14,7 @@ internal static class CrusaderTurnHooks {
         unit!=null && MartialSourceDispatch.ClassLevel(unit,MartialTrack.Crusader)>0;
     private static bool Native(TurnController turn) =>
         turn!=null && WhiteRaven.Available && WhiteRaven.IsTb &&
-        !Qqyx3RExpansion.Reactions.ReactionRuntime.IsControlTurn(turn) &&
+        Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(turn) &&
         ReferenceEquals(Game.Instance?.TurnBasedCombatController?.CurrentTurn,turn) &&
         (IsCrusader(turn.Rider) || IsCrusader(turn.Mount));
 
@@ -33,8 +33,8 @@ internal static class CrusaderTurnHooks {
 
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class Start {
-        static void Postfix(TurnController __instance) {
-            if(!Native(__instance))return;
+        static void Postfix(TurnController __instance,bool __runOriginal) {
+            if(!__runOriginal || !Native(__instance))return;
             Tickets.Remove(__instance);
             Tickets.Add(__instance,new Ticket());
             BeginFor(__instance.Rider);
@@ -52,8 +52,8 @@ internal static class CrusaderTurnHooks {
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.End))]
     private static class End {
         static void Prefix(TurnController __instance,out long __state) => __state=Native(__instance)?Game.Instance.TurnBasedCombatController.RoundNumber:-1;
-        static void Postfix(TurnController __instance,long __state) {
-            if(__state<0)return;
+        static void Postfix(TurnController __instance,long __state,bool __runOriginal) {
+            if(!__runOriginal || __state<0)return;
             var ticket=Tickets.GetOrCreateValue(__instance);
             if(ticket.Ended || ticket.Delaying)return;
             ticket.Ended=true;

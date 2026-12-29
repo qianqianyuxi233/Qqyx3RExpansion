@@ -122,7 +122,7 @@ internal static class MartialStonePower {
     [HarmonyPatch(typeof(TurnController),nameof(TurnController.Prepare))]
     private static class Expire {
         static void Prefix(TurnController __instance) {
-            if(Reactions.ReactionRuntime.IsControlTurn(__instance))return;
+            if(!Qqyx3RExpansion.Psionics.PsionAzataTimeActions.IsNormalTurn(__instance))return;
             for(int i=1;i<=5;i++)WhiteRavenRules.Remove(__instance.Rider,Shields[i]);
         }
     }

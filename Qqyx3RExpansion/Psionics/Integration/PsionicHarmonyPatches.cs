@@ -104,6 +104,7 @@ internal static class PsionicHarmonyPatches {
 
     private static bool ValidTarget(ManifestPlan plan, TargetWrapper target, UnitEntityData caster) {
         if (target == null || caster == null) return false;
+        if(PsionAzataMythicBook.IsExclusive(plan.Power.Id)) return target.Unit == caster && PsionAzataMerge.IsMerged(caster);
         if(plan.PowerLevel>=6) return PsionLHigh.ValidTarget(plan,caster,target);
         return plan.Power.Id switch {
             PsionM3General.Deceleration => PsionM3General.ValidTarget(plan, target.Unit),
@@ -152,6 +153,9 @@ internal static class PsionicHarmonyPatches {
         && ReferenceEquals(command.Ability, ability)
         && Active.TryGetValue(command, out var tx) && tx.State == PsionicSettlement.Pending;
 
+    internal static bool IsTransactionForCommand(UnitUseAbility command, PsionicResourceTransaction transaction) =>
+        command!=null && Active.TryGetValue(command,out var active) && ReferenceEquals(active,transaction);
+
     internal static bool TryGetPlan(AbilityExecutionContext context, out ManifestPlan plan)
         => Delivered.TryGetValue(context, out plan);
 
@@ -196,12 +200,24 @@ internal static class PsionicHarmonyPatches {
                 return false;
             }
             if (Active.TryGetValue(__instance, out _)) return false;
+#if QQYX_3R_112
+            if (!Qqyx3RExpansion.Reactions.LegendaryCounterCredit.ValidateNativeCounter(__instance)) { __instance.Interrupt(); return false; }
+#endif
             var transaction = PsionicResourceTransaction.Begin(pool, plan);
             if (transaction == null) {
+#if QQYX_3R_112
+                Qqyx3RExpansion.Reactions.LegendaryCounterCredit.Unregister(__instance);
+#endif
                 __instance.Interrupt();
                 return false;
             }
             Active.Add(__instance, transaction);
+#if QQYX_3R_112
+            if (!Qqyx3RExpansion.Reactions.LegendaryCounterCredit.BindTransaction(__instance,transaction)) {
+                Active.Remove(__instance); transaction.Release(PsionicOutcome.Cancelled);
+                Qqyx3RExpansion.Reactions.LegendaryCounterCredit.Unregister(__instance); __instance.Interrupt(); return false;
+            }
+#endif
             validating = new Preview(__instance.Ability, plan);
             starting = __instance;
             Trace($"Reserved {plan.TotalCost}, current={pool.Current}, available={pool.Available}");
@@ -210,6 +226,11 @@ internal static class PsionicHarmonyPatches {
 
         private static void Postfix(UnitUseAbility __instance) {
             if (!__instance.Cutscene && __instance.Type != UnitCommand.CommandType.Swift
+#if QQYX_3R_112
+                // A Legendary Dispel free counter is still an immediate reaction,
+                // so it retains the original ability's no-AoO casting behavior.
+                && !Qqyx3RExpansion.Reactions.LegendaryCounterCredit.IsFreeCommand(__instance)
+#endif
                 && IsPower(__instance.Ability) && Active.TryGetValue(__instance, out _)
                 && __instance.Executor is { IsInCombat: true } unit && unit.CombatState.IsEngaged)
                 Game.Instance.CombatEngagementController.ProvokeAttackOfOpportunity(unit);
@@ -218,8 +239,12 @@ internal static class PsionicHarmonyPatches {
         private static Exception Finalizer(UnitUseAbility __instance, StartScope __state, Exception __exception) {
             validating = __state?.Preview;
             starting = __state?.Starting;
-            if (__exception != null && Active.TryGetValue(__instance, out var transaction))
-                transaction.Release(PsionicOutcome.Exception);
+            if (__exception != null) {
+                if (Active.TryGetValue(__instance,out var transaction)) transaction.Release(PsionicOutcome.Exception);
+#if QQYX_3R_112
+                Qqyx3RExpansion.Reactions.LegendaryCounterCredit.Unregister(__instance);
+#endif
+            }
             return __exception;
         }
     }
@@ -313,7 +338,8 @@ internal static class PsionicHarmonyPatches {
             if (marker == null || marker.SourceId != PsionClass.Source) return;
             var source = PsionClass.GetSource(abilityData.Caster?.Unit);
             if (source == null) return;
-            var ml = TryGetCommandPlan(abilityData, out var plan) ? plan.Source.ManifesterLevel : source.ManifesterLevel+PsionM4CastSettings.BonusMl(abilityData.Caster.Unit,marker.PowerId);
+            var ml = TryGetCommandPlan(abilityData, out var plan) ? plan.Source.ManifesterLevel : source.ManifesterLevel+PsionM4CastSettings.BonusMl(abilityData.Caster.Unit,marker.PowerId)
+                +(abilityData.SourceItem==null ? Psiotheurgist.BonusForPower(abilityData.Caster.Unit,marker.PowerId) : 0);
             if (marker.PowerId == PsionPowers.Ectoplasm || PsionM3.IsClose(marker.PowerId)
                 || marker.PowerId is PsionL5Current.Id or PsionL5Delayed.Id or PsionL5.Baleful or PsionL5.Crush or PsionM3General.Deceleration or PsionL1Astral.Id or PsionLevelOneChoices.Charm
                     or PsionL2Attack.EnergyStun or PsionL2Choices.Pain or PsionL2Choices.Swap or PsionL3Choices.TimeHop
@@ -385,6 +411,9 @@ internal static class PsionicHarmonyPatches {
                 Trace($"Ended {transaction.State}: {transaction.Outcome}");
                 Active.Remove(__instance);
             }
+#if QQYX_3R_112
+            Qqyx3RExpansion.Reactions.LegendaryCounterCredit.Unregister(__instance);
+#endif
         }
     }
 
@@ -404,6 +433,7 @@ internal static class PsionicHarmonyPatches {
         }
     }
 }
+
 
 
 

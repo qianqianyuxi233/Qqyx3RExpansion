@@ -127,11 +127,12 @@ internal static class PsionL3EnergyFields {
         var direction = point - caster.Position;
         direction.y = 0;
         float orientation = direction.sqrMagnitude > .001f ? Quaternion.LookRotation(direction).eulerAngles.y : caster.Orientation;
+        PsionM4Bolster.Stamp(context,plan.Bolstered);
         AreaEffectsController.Spawn(context, BlueprintTool.Get<BlueprintAbilityAreaEffect>(choice.Area),
             new TargetWrapper(point, orientation), TimeSpan.FromSeconds(plan.Source.ManifesterLevel * 6));
     }
 
-    internal static void ApplyRetort(UnitEntityData unit, ManifestPlan plan) {
+    internal static void ApplyRetort(UnitEntityData unit, ManifestPlan plan, MechanicsContext context) {
         var choice = Energies.FirstOrDefault(x => (int)x.Kind == plan.MenuOption);
         if (choice.Kind == PsionEnergy.None) return;
         if (unit == null) return;
@@ -140,6 +141,7 @@ internal static class PsionL3EnergyFields {
             var bp = BlueprintTool.Get<BlueprintBuff>(other.Buff);
             unit.Buffs.GetBuff(bp)?.Remove();
         }
+        PsionM4Bolster.Stamp(context,plan.Bolstered);
         new ContextActionApplyBuff {
             m_Buff = BlueprintTool.GetRef<BlueprintBuffReference>(choice.Buff), IsFromSpell = true,
             UseDurationSeconds = true, DurationSeconds = 60 * (plan.Source.ManifesterLevel + plan.Cost - plan.Power.BaseCost)
@@ -163,7 +165,7 @@ internal static class PsionL3EnergyFields {
             ? (Game.Instance.TurnBasedCombatController.RoundStartTime.Ticks << 1) | 1
             : (Game.Instance.TimeController.GameTime.Ticks / TimeSpan.FromSeconds(6).Ticks) << 1;
 
-    internal static void Deal(PsionEnergy energy, int dice, int bonus, int dc, bool area) {
+    internal static void Deal(PsionEnergy energy, int dice, int bonus, int dc, bool area, bool bolster=false) {
         var type = energy switch { PsionEnergy.Cold => DamageEnergyType.Cold, PsionEnergy.Electricity => DamageEnergyType.Electricity, PsionEnergy.Fire => DamageEnergyType.Fire, PsionEnergy.Sonic => DamageEnergyType.Sonic, _ => (DamageEnergyType?)null };
         if (type == null) return;
         int mod = energy switch { PsionEnergy.Cold or PsionEnergy.Fire => 1, PsionEnergy.Sonic => -1, _ => 0 };
@@ -173,7 +175,7 @@ internal static class PsionL3EnergyFields {
             CustomDC = dc + (energy == PsionEnergy.Electricity ? 2 : 0),
             Actions = new ActionList { Actions = new GameAction[] { new ContextActionDealDamage {
                 DamageType = new DamageTypeDescription { Type = DamageType.Energy, Energy = type.Value },
-                Value = new ContextDiceValue { DiceType = DiceType.D6, DiceCountValue = dice, BonusValue = bonus + dice * mod },
+                Value = new ContextDiceValue { DiceType = DiceType.D6, DiceCountValue = dice, BonusValue = bonus + dice * mod + (bolster? 2*dice:0) },
                 IsAoE = area, HalfIfSaved = true, DisableSneakDamage = true,
             } } }
         }.RunAction();
@@ -207,7 +209,7 @@ internal static class PsionL3EnergyFields {
                 var resistance = new RuleSpellResistanceCheck(context, source);
                 if (energy == PsionEnergy.Electricity) resistance.AddSpellPenetration(2);
                 if (context.TriggerRule(resistance).IsSpellResisted) return;
-                Deal(energy, 4, 0, buff.Params.DC, false);
+                Deal(energy, 4, 0, buff.Params.DC, false,PsionM4Bolster.Saved(buff));
             }
         } finally { ResolvingRetort = false; }
     }
@@ -225,7 +227,7 @@ internal static class PsionL3EnergyFields {
 
 public sealed class PsionEnergyWallTarget : BlueprintComponent, IAbilityTargetRestriction {
     public bool IsTargetRestrictionPassed(UnitEntityData caster, TargetWrapper target) =>
-        PsionL3EnergyFields.ValidWallTarget(caster, target, PsionClass.ManifestingLevel(caster));
+        PsionL3EnergyFields.ValidWallTarget(caster, target, Psiotheurgist.PowerML(caster,"energy-wall"));
     public string GetAbilityTargetRestrictionUIText(UnitEntityData caster, TargetWrapper target) =>
         PsionClass.Text("Choose visible, walkable ground within medium range.", "请选择中距内可见且可行走的地面。");
 }
@@ -240,7 +242,7 @@ public sealed class PsionEnergyFieldCast : ContextAction {
             && PsionL3EnergyFields.ValidWallTarget(caster, Target, plan.Source.ManifesterLevel))
             PsionL3EnergyFields.CreateArea(Context, caster, Target.Point, plan);
         else if (plan.Power.Id == PsionL3EnergyFields.Retort && Target?.Unit == caster)
-            PsionL3EnergyFields.ApplyRetort(caster, plan);
+            PsionL3EnergyFields.ApplyRetort(caster, plan, Context);
     }
 }
 
@@ -262,7 +264,7 @@ public sealed class PsionEnergyWallLogic : AbilityAreaEffectLogic {
             return;
         if (!unit.Ensure<PsionEnergyWallGate>().TryMark(area.UniqueId, PsionL3EnergyFields.RoundSlot())) return;
         using (context.GetDataScope(new TargetWrapper(unit)))
-            PsionL3EnergyFields.Deal(Energy, 2, entry ? Math.Min(20, context.Params.CasterLevel) : 0, context.Params.DC, true);
+            PsionL3EnergyFields.Deal(Energy, 2, entry ? Math.Min(20, context.Params.CasterLevel) : 0, context.Params.DC, true,PsionM4Bolster.Saved(context));
     }
 }
 

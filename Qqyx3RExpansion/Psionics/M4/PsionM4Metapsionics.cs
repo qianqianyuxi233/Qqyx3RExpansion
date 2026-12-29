@@ -56,6 +56,7 @@ internal static class PsionM4Metapsionics {
     internal static bool Allows(AbilityData ability, string id, PsionicCastOptions choice) {
         var unit = ability.Caster?.Unit;
         return choice.MetaCount <= Capacity(unit)
+            && (!choice.Bolstered || Has(unit, PsionM4Bolster.Feature) && PsionM4Bolster.Supports(id))
             && (!choice.Maximized || Has(unit, Maximize) && MaximizeSupports(id))
             && (!choice.Quickened || Has(unit, Quicken) && QuickenSupports(id)
                 && ability.Blueprint.ActionType == UnitCommand.CommandType.Standard && !ability.Blueprint.StickyTouch
@@ -74,16 +75,17 @@ internal static class PsionM4Metapsionics {
         Twin = Feat("twin-power", TwinId, "Twin Power", "双发异能",
             "Spend 6 extra PP to resolve an eligible power twice. Both manifestations use the same target, location, duration, and other chosen parameters. Targets face each effect and roll separately, including saves. You spend the action and the listed PP only once.",
             "额外支付 6 PP，使符合条件的异能结算两次。两次使用相同的目标、落点、持续时间和其他选定参数。目标分别承受两次效果，各自检定及豁免。动作和所列 PP 只支付一次。", "icon_empower_power.png").Configure();
+        PsionM4Bolster.Configure();
         var mastery = FeatureConfigurator.New("QqyxPsionM4.MetapsionicMastery", MasteryId).SkipAddToSelections()
             .SetDisplayName(PsionClass.L("M4.MetaMastery.Name", "Metapsionic Mastery", "超能擅长"))
             .SetDescription(PsionClass.L("M4.MetaMastery.Description", "You can apply two metapsionic feats to a single power.",
                 "你可以对一个异能同时施加两个超能专长。"))
             .SetIcon(Icon("metapsionic_mastery", "icon_empower_power.png")).SetGroups(FeatureGroup.Feat);
-        foreach (string prerequisite in new[] { PsionM4Empower.Blueprint, PsionM4Delay.Guid, MaximizeId, QuickenId, TwinId })
+        foreach (string prerequisite in new[] { PsionM4Empower.Blueprint, PsionM4Delay.Guid, MaximizeId, QuickenId, TwinId, PsionM4Bolster.Id })
             mastery.AddComponent(new PrerequisiteFeature { Group = Prerequisite.GroupType.Any,
                 m_Feature = BlueprintTool.GetRef<BlueprintFeatureReference>(prerequisite) });
         Mastery = mastery.Configure();
-        Regular = new[] { Maximize, Quicken, Twin, Mastery };
+        Regular = new[] { Maximize, Quicken, Twin, PsionM4Bolster.Feature, Mastery };
     }
 
     internal static BlueprintFeature ConfigureMythic() {

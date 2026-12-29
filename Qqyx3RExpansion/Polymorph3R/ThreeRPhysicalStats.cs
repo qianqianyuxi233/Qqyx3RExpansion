@@ -104,6 +104,18 @@ public sealed class ThreeRPhysicalStatsPart : UnitPart {
         Refresh();
     }
 
+    // The unit-level post-load fix runs after fact components have restored their registrations.
+    [HarmonyPatch(typeof(UnitEntityData),"OnApplyPostLoadFixes")]
+    private static class PruneMissingShapes {
+        private static void Postfix(UnitEntityData __instance) {
+            var part=__instance.Get<ThreeRPhysicalStatsPart>();
+            if(part==null || __instance.Descriptor?.Buffs==null) return;
+            var ids=new HashSet<string>(__instance.Buffs.Enumerable
+                .Where(b=>b!=null && b.Active && !b.IsSuppressed).Select(b=>b.UniqueId));
+            if(part.sources.RemoveAll(s=>!ids.Contains(s.FactId))>0) part.Refresh();
+        }
+    }
+
     private void Refresh() {
         var stats = Owner?.Descriptor?.Stats;
         if (refreshing || stats == null || Owner.IsDisposed) return;

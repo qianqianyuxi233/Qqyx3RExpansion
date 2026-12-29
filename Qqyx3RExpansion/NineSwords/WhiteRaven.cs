@@ -107,7 +107,9 @@ internal static class WhiteRaven {
             if (target && !charging) a.AddComponent(new WhiteRavenTarget { Key=m.Key });
             if (charging) a.AddComponent(new WhiteRavenChargeDelivery { SourceTrack=(int)track, Key=m.Key });
             else a.AddComponent(new AbilityEffectRunAction { Actions=new ActionList { Actions=new GameAction[] { new WhiteRavenEffect { SourceTrack=(int)track, Key=m.Key } } } });
-            return a.Configure();
+            var bp=a.Configure();
+            MartialAnimations.Register(bp,m);
+            return bp;
             }
             m.Ability=Build(MartialTrack.Warblade);
             m.SourceAbilities[MartialTrack.Crusader]=Build(MartialTrack.Crusader);
@@ -117,6 +119,7 @@ internal static class WhiteRaven {
             .SetRange(charge.Range).SetCanTargetEnemies(true)
             .AddComponent(new WhiteRavenChargeDelivery { SourceTrack=(int)MartialTrack.Warblade, Key="allyCharge" })
             .OnConfigure(bp=>bp.m_AutoUseIsForbidden=true).Configure();
+        MartialAnimations.RegisterCharge(AllyCharge);
         WhiteRavenResponse.RegisterTriggers();
         NineSwordsSpecial.Configure();
         TigerClawContent.Configure();

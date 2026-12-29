@@ -49,7 +49,7 @@ public sealed class PsionL4VampireArm : ContextAction {
         var buff = PsionL4Control.ApplyBuff(caster, PsionL4Control.Charge, Context, null, true);
         var state = buff?.GetComponent<PsionL4VampireCharge>();
         if (state == null) return;
-        state.Arm(plan.MenuOption % 3, plan.Source.ManifesterLevel, plan.DifficultyClass, weapon?.UniqueId);
+        buff.CallComponents<PsionL4VampireCharge>(charge => charge.Arm(plan.MenuOption % 3, plan.Source.ManifesterLevel, plan.DifficultyClass, weapon?.UniqueId));
         if (weapon != null) {
             if (caster.Get<UnitPartTouch>()?.Ability?.Blueprint.AssetGuid.ToString() == PsionL4Control.VampireTouchBp)
                 caster.Remove<UnitPartTouch>();
@@ -70,8 +70,9 @@ public sealed class PsionL4VampireDischarge : ContextAction {
     public override void RunAction() {
         var caster = Context?.MaybeCaster;
         var target = Target?.Unit;
-        var charge = caster?.Buffs.GetBuff(PsionL4Control.Charge)?.GetComponent<PsionL4VampireCharge>();
-        if (target != null && charge is { Natural: false }) charge.Release(target, true);
+        var buff = caster?.Buffs.GetBuff(PsionL4Control.Charge);
+        if (target != null && buff is { IsSuppressed: false })
+            buff.CallComponents<PsionL4VampireCharge>(charge => { if (!charge.Natural) charge.Release(target, true); });
     }
 }
 public sealed class PsionL4VampireMemory {

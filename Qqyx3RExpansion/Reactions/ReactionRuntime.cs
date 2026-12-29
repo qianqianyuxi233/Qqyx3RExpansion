@@ -43,7 +43,7 @@ internal sealed class ReactionPreferences {
 
 internal static partial class ReactionRuntime {
     private sealed record Prepared(TurnController Turn,ReactionOption Source,AbilityData Choice,bool Attack,ReactionTrigger Triggers);
-    internal sealed record Offer(UnitEntityData Reactor,ReactionOption Source,AbilityData Choice,bool Attack=false,bool FreeCounter=false);
+    internal sealed record Offer(UnitEntityData Reactor,ReactionOption Source,AbilityData Choice,bool Attack=false,bool FreeCounter=false,bool LegendaryFree=false);
     internal enum Stage { Prompt, Pick, Aim, Control, Running }
     internal sealed class Window {
         internal readonly TurnController Turn;
@@ -180,7 +180,7 @@ internal static partial class ReactionRuntime {
                 if(PsionL10LegendaryDispel.IsCounter(o.Ability) && !CanReachCounter(o.Ability,enemy))continue;
                 if(o.Budget!=ReactionActionBudget.Standard || MayAttack(unit) || Standard(unit).Length>0 ||
                     (command is UnitUseAbility spell && IsCounterable(spell) && CounterChoices(unit,enemy).Any()))
-                    list.Add(new(unit,o,null));
+                    list.Add(new(unit,o,null,LegendaryFree:PsionL10LegendaryDispel.IsFreeCounter(o.Ability)));
             }
         }
         return list;
@@ -258,6 +258,10 @@ internal static partial class ReactionRuntime {
         var offer=w.Selected;
         var u=offer.Reactor;
         if(!Holds(w) || !CanCast(u)){ End(false,true);return; }
+        if(offer.LegendaryFree && !LegendaryCounterCredit.FreeEligible(offer.Source.Ability)) {
+            w.Error=ReactionSpells.L("The free counter is no longer available.","本轮免费反制已不可用。");
+            w.Selected=null; w.Stage=Stage.Prompt; return;
+        }
         if(offer.FreeCounter && !CanUsePerception(offer,w)) {
             w.Error=C("Battlemagic Perception is no longer available.","洞察战法已不可用。");
             w.Selected=null; w.Stage=Stage.Prompt; return;
@@ -287,7 +291,7 @@ internal static partial class ReactionRuntime {
             if(!allowed || a==null || !a.CanTarget(t)) {
                 w.Error=ReactionSpells.L("That target is unavailable or requires movement.","这个目标不合法，或需要先移动。");return;
             }
-            command=offer.FreeCounter?new UnitUseAbility(a,t,UnitCommand.CommandType.Free):new UnitUseAbility(a,t);
+            command=offer.FreeCounter || offer.LegendaryFree?new UnitUseAbility(a,t,UnitCommand.CommandType.Free):new UnitUseAbility(a,t);
         }
         if(command is not UnitMoveTo) {
             try { command.Init(u); }
@@ -327,7 +331,7 @@ internal static partial class ReactionRuntime {
             var w=Current;
             if(w?.Stage!=Stage.Running || w.DirectDebtCommitted || w.Inserted!=__instance ||
                 w.Selected.Source.Budget!=ReactionActionBudget.Invoke ||
-                w.Selected.Source.Armed || !w.Selected.Source.Rules.UsesSwiftDebt ||
+                w.Selected.Source.Armed || w.Selected.LegendaryFree || !w.Selected.Source.Rules.UsesSwiftDebt ||
                 !__instance.IsStarted || __instance.IsFinished)return;
             w.DirectDebtCommitted=ImmediateActionDebt.Commit(w.Selected.Reactor);
         }
@@ -443,3 +447,4 @@ public sealed class QqyxCelerityAftermath : UnitPart,Kingmaker.PubSubSystem.ITur
     }
 }
 #endif
+
